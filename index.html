@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="CalcPro — آلة حاسبة عادية وعلمية مع محوّل عملات ووحدات ونسب مئوية، تعمل بدون إنترنت">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CalcPro">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>CalcPro</title>
+<style>
+:root{
+  --bg:#000;
+  --text:#f5f5f7;
+  --muted:#7d7d86;
+  --mint:61,224,176;
+  --blue:111,139,255;
+}
+*{box-sizing:border-box}
+html,body{
+  height:100%;margin:0;background:var(--bg);color:var(--text);
+  font-family:Roboto,"Segoe UI",system-ui,"Noto Sans Arabic",sans-serif;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;user-select:none;
+  overscroll-behavior:none;overflow:hidden;
+  touch-action:manipulation;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(75% 38% at 50% -6%, rgba(255,255,255,.07), transparent 70%),
+    radial-gradient(55% 30% at 0% 100%, rgba(var(--mint),.07), transparent 70%),
+    radial-gradient(55% 30% at 100% 100%, rgba(255,110,90,.07), transparent 70%),
+    #000;
+}
+.app{
+  position:relative;z-index:1;
+  height:100vh;height:100dvh;
+  max-width:480px;margin:0 auto;
+  display:flex;flex-direction:column;
+  padding:max(env(safe-area-inset-top),10px) 16px max(env(safe-area-inset-bottom),16px);
+}
+
+/* ---------- top bar ---------- */
+.topbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:52px;flex:0 0 auto}
+.tb-group{display:flex;align-items:center;gap:8px}
+.tb-group.end{justify-self:end}
+.brand{
+  font-size:15px;font-weight:600;letter-spacing:.2em;
+  background:linear-gradient(90deg,rgb(var(--mint)),rgb(var(--blue)));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.tbtn{
+  width:44px;height:44px;border-radius:50%;border:0;padding:0;
+  display:grid;place-items:center;cursor:pointer;
+  background:#121214;color:#b9b9c2;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);
+  transition:background-color .5s ease,box-shadow .6s ease,color .35s ease,transform .45s cubic-bezier(.2,.8,.3,1.35);
+}
+.tbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tbtn.pill{width:auto;min-width:58px;padding:0 14px;border-radius:22px;font-family:inherit;font-size:13px;font-weight:700;letter-spacing:.1em}
+.tbtn .slash{opacity:0}
+.tbtn.off{color:#5f5f68}
+.tbtn.off .slash{opacity:1}
+.tbtn.on{color:rgb(var(--mint));background:rgba(var(--mint),.12)}
+#hapBtn:not(.off){color:rgb(var(--mint))}
+.tbtn.active{
+  transition:none;transform:scale(.92);
+  background:rgb(var(--mint));color:#00160f;
+  box-shadow:0 0 22px 4px rgba(var(--mint),.6);
+}
+
+/* حلقة التوهج لأزرار الشريط العلوي: نفس سلوك أزرار لوحة الأرقام */
+.tbtn{--c:var(--mint);position:relative}
+.tbtn::before{
+  content:"";position:absolute;inset:-3px;border-radius:inherit;pointer-events:none;
+  opacity:0;
+  box-shadow:
+    0 0 0 2px rgba(var(--c),.95),
+    0 0 16px 3px rgba(var(--c),.70),
+    0 0 36px 8px rgba(var(--c),.35);
+  transition:opacity .6s ease-out;
+}
+.tbtn.active::before{opacity:1;transition:none}
+
+/* ---------- display ---------- */
+.screen{flex:1;min-height:150px;position:relative;display:flex;flex-direction:column;justify-content:flex-end}
+.disp{padding:0 8px 18px;direction:ltr}
+.expr{
+  min-height:36px;font-size:26px;line-height:36px;color:var(--muted);
+  text-align:right;white-space:nowrap;overflow:hidden;
+  transform-origin:100% 50%;will-change:transform,opacity;
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 48px);
+  mask-image:linear-gradient(to right,transparent 0,#000 48px);
+}
+.result{
+  font-size:68px;font-weight:400;line-height:1.15;letter-spacing:-1px;color:#fff;
+  text-align:right;white-space:nowrap;overflow:hidden;padding:0 4px;
+  transform-origin:100% 50%;will-change:transform,opacity,filter;
+}
+.result.done{font-weight:400;letter-spacing:-1px;text-shadow:0 0 28px rgba(255,255,255,.22)}
+.result.error{color:#ff6b7a;text-shadow:0 0 18px rgba(255,80,100,.45);letter-spacing:0;font-weight:400}
+.preview{
+  min-height:30px;font-size:22px;line-height:30px;color:rgba(245,245,247,.38);
+  text-align:right;white-space:nowrap;overflow:hidden;padding:0 4px;
+}
+
+/* ---------- history ---------- */
+.history{
+  position:absolute;inset:0 0 8px 0;z-index:3;
+  display:flex;flex-direction:column;
+  background:rgba(8,8,10,.97);border-radius:26px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);
+  padding:14px 16px 8px;
+  opacity:0;transform:translateY(-10px);pointer-events:none;
+  transition:opacity .25s ease,transform .25s ease;
+}
+.history.open{opacity:1;transform:none;pointer-events:auto}
+.hhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:16px;color:#c9c9d1}
+.link{background:none;border:0;color:rgb(var(--mint));font:inherit;font-size:14px;padding:6px 8px;border-radius:10px;cursor:pointer}
+.link:active{background:rgba(var(--mint),.15)}
+.hlist{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.hitem{
+  display:flex;flex-direction:column;align-items:flex-end;gap:2px;
+  width:100%;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.06);
+  padding:12px 6px;color:var(--text);cursor:pointer;direction:ltr;font-family:inherit;border-radius:10px;
+}
+.hitem:active{background:rgba(var(--mint),.12)}
+.he{font-size:17px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hr{font-size:30px;font-weight:300}
+.empty{color:var(--muted);text-align:center;margin-top:40px;font-size:15px}
+
+.toast{
+  position:absolute;top:6px;left:50%;transform:translate(-50%,-6px);z-index:4;
+  background:#1d1d21;color:#e8e8ee;font-size:13px;padding:8px 16px;border-radius:999px;
+  box-shadow:0 0 0 1px rgba(255,255,255,.07),0 6px 20px rgba(0,0,0,.6);
+  opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;white-space:nowrap;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- keypad ---------- */
+.keypad{
+  flex:0 0 auto;width:100%;max-width:46vh;max-width:46dvh;margin:0 auto;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(10px,3.4vw,16px);direction:ltr;
+}
+.btn{
+  --c:255,255,255;
+  position:relative;aspect-ratio:1/1;width:100%;
+  border:0;border-radius:50%;padding:0;cursor:pointer;
+  display:grid;place-items:center;
+  font-family:inherit;font-size:clamp(24px,7.4vw,34px);font-weight:400;color:var(--text);
+  -webkit-appearance:none;appearance:none;outline:none;
+  transition:
+    background-color .5s ease,
+    box-shadow .6s ease,
+    color .4s ease,
+    transform .45s cubic-bezier(.2,.8,.3,1.35);
+}
+.btn svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* حلقة التوهج: تظهر فوراً عند اللمس وتتلاشى بنعومة بعد الرفع */
+.btn::before{
+  content:"";position:absolute;inset:-3px;border-radius:inherit;pointer-events:none;
+  opacity:0;
+  box-shadow:
+    0 0 0 2px rgba(var(--c),.95),
+    0 0 18px 4px rgba(var(--c),.75),
+    0 0 46px 12px rgba(var(--c),.40);
+  transition:opacity .6s ease-out;
+}
+.btn.active{transition:none;transform:scale(.92)}
+.btn.active::before{opacity:1;transition:none}
+.btn:focus-visible{box-shadow:0 0 0 3px rgba(255,255,255,.5)}
+
+/* أرقام */
+.digit{
+  background:linear-gradient(150deg,#26262b,#111113);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -3px 8px rgba(0,0,0,.55),0 3px 10px rgba(0,0,0,.7);
+}
+.digit.active{
+  background:linear-gradient(150deg,#55555e,#303036);color:#fff;
+  box-shadow:inset 0 0 18px rgba(255,255,255,.20),0 0 28px 4px rgba(255,255,255,.32);
+}
+
+/* وظائف: AC ⌫ % */
+.fn{
+  --c:var(--mint);
+  background:linear-gradient(150deg,rgba(var(--mint),.20),rgba(var(--mint),.07));
+  color:rgb(var(--mint));
+  box-shadow:inset 0 0 0 1px rgba(var(--mint),.28),0 3px 10px rgba(0,0,0,.65);
+}
+.fn.active{background:rgb(var(--mint));color:#00160f;box-shadow:0 0 34px 8px rgba(var(--mint),.7)}
+
+/* عمليات */
+.op{
+  --c:var(--blue);
+  background:linear-gradient(150deg,rgba(var(--blue),.26),rgba(var(--blue),.09));
+  color:#b6c2ff;font-size:clamp(28px,8.4vw,38px);
+  box-shadow:inset 0 0 0 1px rgba(var(--blue),.32),0 3px 10px rgba(0,0,0,.65);
+}
+.op.active{background:rgb(var(--blue));color:#050a2a;box-shadow:0 0 34px 8px rgba(var(--blue),.75)}
+
+/* زر المساواة: لون برتقالي-وردي مميز وإضاءة أقوى */
+.eq{
+  --c:255,130,80;
+  background:linear-gradient(135deg,#ffa23d,#ff4f7b);
+  color:#fff;font-size:clamp(30px,9vw,42px);font-weight:500;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 20px 0 rgba(255,100,90,.40);
+  animation:eqpulse 2.8s ease-in-out infinite;
+}
+.eq span{position:relative;z-index:1;text-shadow:0 1px 6px rgba(120,20,40,.35);transition:color .4s ease}
+.eq::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:linear-gradient(135deg,#ffeabf,#ffb9cb);
+  opacity:0;transition:opacity .6s ease;
+}
+.eq::before{
+  box-shadow:
+    0 0 0 3px rgba(255,200,150,.95),
+    0 0 26px 8px rgba(255,140,90,.95),
+    0 0 70px 22px rgba(255,80,120,.60);
+}
+.eq.active{animation:none;box-shadow:0 0 60px 16px rgba(255,150,90,.95),0 0 130px 36px rgba(255,80,120,.45)}
+.eq.active::after{opacity:1;transition:none}
+.eq.active span{color:#5a1226;text-shadow:none;transition:none}
+@keyframes eqpulse{
+  0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 18px 0 rgba(255,110,90,.35)}
+  50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 38px 8px rgba(255,120,90,.60)}
+}
+
+/* ---------- الوضع العلمي ---------- */
+.pads{flex:0 1 auto;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;gap:12px}
+/* شاشات قصيرة: تُفعَّل بالجافاسكربت فقط عندما لا تتسع الأزرار — تمرير رأسي بنفس أحجام الأزرار */
+.pads.scroll{
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  padding:6px 10px;margin:-6px -10px;width:calc(100% + 20px);
+}
+.pads.scroll::-webkit-scrollbar{display:none}
+.pads.scroll > *{flex:0 0 auto}
+.pads .keypad{width:100%}
+.sci-pad{display:none;width:100%;grid-template-columns:repeat(6,1fr);gap:8px;direction:ltr}
+.app.sci .sci-pad{display:grid;animation:sciIn .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes sciIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.btn.sci{
+  aspect-ratio:auto;height:40px;border-radius:20px;
+  font-size:clamp(14px,4.3vw,17px);font-weight:500;letter-spacing:-.2px;
+}
+.btn.sci.wide{grid-column:span 2}
+.btn.sci.mode{
+  --c:255,196,77;color:#ffd36b;font-size:14px;font-weight:700;letter-spacing:.12em;
+  background:linear-gradient(150deg,rgba(255,196,77,.26),rgba(255,196,77,.08));
+  box-shadow:inset 0 0 0 1px rgba(255,196,77,.34),0 3px 10px rgba(0,0,0,.65);
+}
+.btn.sci.mode.active{background:rgb(255,196,77);color:#2a1c00;box-shadow:0 0 34px 8px rgba(255,196,77,.7)}
+
+/* في الوضع العلمي: لوحة الأزرار تتسع بعرض الشاشة بأزرار بيضوية أقصر */
+.app.sci .keypad{max-width:none;gap:10px;--rowh:clamp(42px,calc(20vh - 87px),64px);grid-auto-rows:var(--rowh)}
+@supports (height:1dvh){.app.sci .keypad{--rowh:clamp(42px,calc(20dvh - 87px),64px)}}
+.app.sci .keypad .btn{aspect-ratio:auto;height:100%;border-radius:999px;font-size:clamp(20px,5.8vw,26px)}
+.app.sci .keypad .op{font-size:clamp(24px,7vw,30px)}
+.app.sci .keypad .eq{font-size:clamp(26px,7.6vw,34px)}
+.app.sci .keypad .btn svg{width:.95em;height:.95em}
+
+/* landscape on short screens */
+@media (orientation:landscape) and (max-height:520px){
+  .app{max-width:none;flex-direction:row;align-items:stretch;gap:20px}
+  .pads.scroll{margin:0;width:min(48%,74vh);padding:0}
+  .topbar{position:absolute;top:6px;left:calc(min(48%,74vh) + 36px);right:16px;z-index:5}   /* فوق منطقة العرض لا فوق الأزرار */
+  .app.sci .topbar{left:calc(54% + 36px)}
+  .topbar{grid-template-columns:auto 1fr auto}
+  .brand{justify-self:center}
+  .screen{flex:1 1 50%;padding-top:50px;min-height:0;min-width:0}
+  .pads{flex:0 0 auto;width:min(48%,74vh);align-self:center;gap:6px}
+  .keypad{max-width:none;gap:8px}
+  .app.sci .pads{width:54%}
+  .app.sci .sci-pad{gap:6px}
+  .app.sci .sci-pad .btn{height:28px;font-size:12px;border-radius:14px}
+  .app.sci .keypad{--rowh:32px;gap:6px}
+  .app.sci .keypad .btn,.app.sci .keypad .op,.app.sci .keypad .eq{font-size:18px}
+  .result{font-size:56px}
+}
+@media (prefers-reduced-motion:reduce){.eq{animation:none}}
+
+/* ================= قسم التحويلات (CalcPro Convert) ================= */
+.conv{position:relative;display:none;flex:1 1 auto;min-height:0;min-width:0;flex-direction:column;gap:10px;padding-top:2px}
+.app.cv-open .conv{display:flex;animation:sciIn .35s cubic-bezier(.2,.8,.2,1)}
+.app.cv-open .screen,.app.cv-open .pads{display:none}
+
+/* تبويبات الأقسام */
+.cv-tabs{
+  flex:0 0 auto;display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;
+  padding:4px 4px 6px;margin:0 -4px;scrollbar-width:none;
+  overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x;
+}
+.cv-tabs::-webkit-scrollbar{display:none}
+.cv-tab{
+  flex:0 0 auto;height:40px;padding:0 18px;border:0;border-radius:20px;cursor:pointer;
+  font:inherit;font-size:14px;font-weight:600;white-space:nowrap;color:#b9b9c2;
+  background:#121214;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);
+  transition:background-color .35s ease,color .3s ease,box-shadow .4s ease;
+}
+.cv-tab[aria-selected="true"]{
+  color:rgb(var(--mint));background:rgba(var(--mint),.13);
+  box-shadow:inset 0 0 0 1px rgba(var(--mint),.42),0 0 18px rgba(var(--mint),.14);
+}
+.cv-tab:focus-visible,.cv-sel:focus-visible,.pc-f:focus-visible,.pc-chip:focus-visible,.cv-ref:focus-visible{outline:2px solid rgba(255,255,255,.55);outline-offset:2px}
+
+/* منطقة المحتوى */
+.cv-body{
+  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  display:flex;flex-direction:column;gap:10px;padding:4px 2px 4px;scrollbar-width:none;
+}
+.cv-body::-webkit-scrollbar{display:none}
+.cv-body>*{flex:0 0 auto}
+
+/* قوائم الاختيار */
+.cv-sel{
+  -webkit-appearance:none;appearance:none;border:0;outline:none;cursor:pointer;
+  font:inherit;font-size:15px;font-weight:600;color:#e8e8ee;max-width:100%;text-overflow:ellipsis;
+  height:38px;border-radius:19px;padding:0 16px 0 38px;
+  background-color:rgba(255,255,255,.07);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9b9c2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:left 13px center;background-size:15px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);
+}
+.cv-sel option,.cv-sel optgroup{background:#1a1a1d;color:#f5f5f7;font-weight:400}
+
+/* بطاقات القيم */
+.cv-pair{position:relative;display:flex;flex-direction:column;gap:10px}
+.cv-card{
+  position:relative;border-radius:26px;padding:12px 16px 8px;cursor:pointer;
+  background:linear-gradient(150deg,#19191d,#0c0c0e);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 3px 10px rgba(0,0,0,.65);
+  transition:box-shadow .4s ease;
+}
+.cv-card.active{box-shadow:inset 0 0 0 1.5px rgba(var(--mint),.8),0 0 24px rgba(var(--mint),.16),0 3px 10px rgba(0,0,0,.65)}
+.cv-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cv-head .cv-sel{max-width:68%}
+.cv-side{font-size:13px;color:var(--muted);padding:0 4px}
+.cv-row{direction:ltr;display:flex;align-items:baseline;justify-content:flex-end;gap:8px;min-height:60px;padding-top:6px}
+.cv-val{
+  flex:1 1 auto;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;
+  font-size:44px;line-height:1.25;font-weight:300;letter-spacing:-1px;color:#fff;
+}
+.cv-val.dim{color:#5f5f68}
+.cv-val.err{color:#ff6b7a;font-size:20px;letter-spacing:0;font-weight:400;text-shadow:0 0 14px rgba(255,80,100,.35)}
+.cv-card.active .cv-val:not(.err)::after{
+  content:"";display:inline-block;width:2px;height:.78em;margin-left:3px;vertical-align:-.06em;
+  background:rgb(var(--mint));box-shadow:0 0 8px rgba(var(--mint),.8);animation:cvblink 1.05s steps(1) infinite;
+}
+@keyframes cvblink{50%{opacity:0}}
+.cv-sym{flex:0 0 auto;font-size:17px;font-weight:500;color:var(--muted);min-width:1px}
+
+/* زر التبديل بين البطاقتين */
+.cv-pair .cv-swap{
+  position:absolute;left:14px;top:50%;transform:translateY(-50%);z-index:2;
+  width:44px;height:44px;aspect-ratio:auto;border-radius:50%;font-size:22px;
+  background:linear-gradient(150deg,#12372d,#0a1d18);
+  box-shadow:0 0 0 4px #000,inset 0 0 0 1px rgba(var(--mint),.45);
+}
+.cv-pair .cv-swap.active{transform:translateY(-50%) scale(.92);background:rgb(var(--mint));color:#00160f;box-shadow:0 0 0 4px #000,0 0 30px 6px rgba(var(--mint),.7)}
+.cv-pair .cv-swap::before{inset:-1px}
+
+/* سطر المعلومات وحالة الأسعار */
+.cv-info{direction:ltr;text-align:center;color:var(--muted);font-size:13px;line-height:1.6;min-height:20px}
+.cv-info bdi{direction:ltr;unicode-bidi:isolate;color:#c9c9d1}
+.cv-rate{display:flex;align-items:center;justify-content:center}
+.cv-pill{
+  display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 14px 0 6px;border-radius:19px;
+  background:#121214;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);font-size:13px;color:#c9c9d1;
+}
+.cv-dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:rgb(var(--mint));box-shadow:0 0 8px rgba(var(--mint),.8)}
+.cv-dot.warn{background:#ffc44d;box-shadow:0 0 8px rgba(255,196,77,.8)}
+.cv-dot.bad{background:#ff6b7a;box-shadow:0 0 8px rgba(255,107,122,.8)}
+.cv-ref{
+  flex:0 0 auto;width:30px;height:30px;padding:0;border:0;border-radius:50%;cursor:pointer;order:-1;
+  display:grid;place-items:center;color:rgb(var(--mint));background:rgba(var(--mint),.14);
+  transition:background-color .3s ease,transform .3s ease;
+}
+.cv-ref:active{background:rgba(var(--mint),.35);transform:scale(.92)}
+.cv-ref svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cv-ref.spin svg{animation:cvspin .9s linear infinite}
+@keyframes cvspin{to{transform:rotate(360deg)}}
+.cv-credit{text-align:center;font-size:11px;line-height:1.6;color:#5f5f68}
+.cv-credit a{color:#7d7d86;text-decoration:none;border-bottom:1px dotted #5f5f68}
+
+/* النسب المئوية */
+.pc-sel{width:100%;height:48px;border-radius:24px;font-size:16px}
+.pc-card{cursor:default;padding:16px}
+.pc-sent{display:flex;flex-wrap:wrap;align-items:center;gap:10px;line-height:1.5}
+.pc-t{font-size:18px;color:#d4d4dc}
+.pc-f{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;direction:ltr;
+  min-width:92px;max-width:100%;height:54px;padding:0 16px;border:0;border-radius:18px;cursor:pointer;
+  font:inherit;font-size:26px;font-weight:300;color:#fff;background:#0f0f11;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);transition:box-shadow .35s ease;
+}
+.pc-f.active{box-shadow:inset 0 0 0 1.5px rgba(var(--mint),.85),0 0 20px rgba(var(--mint),.18)}
+.pc-f .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-f.active .v::after{content:"";display:inline-block;width:2px;height:.8em;margin-left:2px;vertical-align:-.08em;background:rgb(var(--mint));animation:cvblink 1.05s steps(1) infinite}
+.pc-f .ph{font-size:15px;color:#5f5f68;font-weight:400}
+.pc-f i{font-style:normal;font-size:18px;color:var(--muted)}
+.pc-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pc-chips[hidden]{display:none}
+.pc-chip{
+  height:34px;padding:0 14px;border:0;border-radius:17px;cursor:pointer;font:inherit;font-size:14px;font-weight:600;
+  color:#b6c2ff;background:rgba(var(--blue),.14);box-shadow:inset 0 0 0 1px rgba(var(--blue),.3);
+  transition:background-color .3s ease,color .3s ease;
+}
+.pc-chip:active{background:rgb(var(--blue));color:#050a2a}
+.pc-lab{font-size:13px;color:var(--muted)}
+.pc-det{margin-top:4px;font-size:14px;line-height:1.8;color:#a9a9b3}
+.fx{display:inline-block;direction:ltr;unicode-bidi:isolate}
+.pc-det bdi{direction:ltr;unicode-bidi:isolate;color:#e1e1e8}
+
+/* لوحة أرقام المحوّل */
+.cv-keys{
+  flex:0 0 auto;width:100%;max-width:520px;margin:0 auto;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:10px;direction:ltr;
+  --ckh:clamp(40px,7.4vh,58px);
+}
+@supports (height:1dvh){.cv-keys{--ckh:clamp(40px,7.4dvh,58px)}}
+.cv-keys .btn{aspect-ratio:auto;height:var(--ckh);border-radius:999px;font-size:clamp(20px,5.8vw,26px)}
+.cv-keys .btn svg{width:.95em;height:.95em}
+.cv-keys .btn.amber{
+  --c:255,196,77;color:#ffd36b;
+  background:linear-gradient(150deg,rgba(255,196,77,.26),rgba(255,196,77,.08));
+  box-shadow:inset 0 0 0 1px rgba(255,196,77,.34),0 3px 10px rgba(0,0,0,.65);
+}
+.cv-keys .btn.amber.active{background:rgb(255,196,77);color:#2a1c00;box-shadow:0 0 34px 8px rgba(255,196,77,.7)}
+
+/* شاشات قصيرة (هواتف صغيرة): نضغط البطاقات ليظهر الزوجان معاً */
+@media (orientation:portrait) and (max-height:700px){
+  .conv{gap:6px}
+  .cv-tab{height:36px;padding:0 15px}
+  .cv-card{padding:8px 14px 4px;border-radius:22px}
+  .cv-row{min-height:46px;padding-top:2px}
+  .cv-val{font-size:36px}
+  .cv-sel{height:34px;font-size:14px}
+  .cv-pair{gap:8px}
+  .cv-pair .cv-swap{width:40px;height:40px}
+  .cv-keys{gap:8px}
+  .pc-f{height:46px;font-size:22px}
+  .pc-sel{height:42px}
+  .pc-card{padding:12px}
+}
+@media (orientation:landscape) and (max-height:520px){
+  .app.cv-open .topbar,.app.cv-open.sci .topbar{left:16px}
+  .conv{padding-top:52px}
+  .app.cv-open .conv{
+    display:grid;grid-template-columns:minmax(0,1fr) min(44%,70vh);
+    grid-template-rows:auto minmax(0,1fr);column-gap:16px;row-gap:6px;align-self:stretch;
+  }
+  .cv-tabs{grid-column:1;grid-row:1}
+  .cv-body{grid-column:1;grid-row:2}
+  .cv-keys{grid-column:2;grid-row:1 / span 2;max-width:none;grid-template-rows:repeat(4,1fr);gap:8px}
+  .cv-keys .btn{height:100%;font-size:22px}
+  .cv-tab{height:34px;padding:0 14px}
+  .cv-card{border-radius:22px;padding:8px 14px 4px}
+  .cv-row{min-height:46px;padding-top:2px}
+  .cv-val{font-size:34px}
+  .cv-sel{height:34px;font-size:14px}
+  .pc-sel{height:42px}
+  .pc-f{height:46px;font-size:22px}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar" dir="ltr">
+    <div class="tb-group">
+      <button class="tbtn" id="histBtn" type="button" aria-label="سجل العمليات" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>
+    </button>
+      <button class="tbtn pill" id="sciBtn" type="button" aria-label="الوضع العلمي" aria-pressed="false">SCI</button>
+    </div>
+    <div class="brand">CalcPro</div>
+    <div class="tb-group end">
+      <button class="tbtn" id="cvBtn" type="button" aria-label="التحويلات: عملات ووحدات ونسب مئوية" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4"/><path d="M20 16H5M9 12l-4 4 4 4"/></svg>
+    </button>
+      <button class="tbtn" id="hapBtn" type="button" aria-label="تفعيل أو تعطيل الاهتزاز" aria-pressed="true">
+      <svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4.5 8v8M19.5 8v8M1.5 10.5v3M22.5 10.5v3"/><path class="slash" d="M3 3l18 18"/></svg>
+    </button>
+    </div>
+  </header>
+
+  <main class="screen" id="screen">
+    <section class="history" id="history" aria-label="سجل العمليات">
+      <div class="hhead"><span>السجل</span><button class="link" id="clearHist" type="button">مسح السجل</button></div>
+      <div class="hlist" id="histList"></div>
+    </section>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="disp">
+      <div class="expr" id="expr"></div>
+      <div class="result" id="result">0</div>
+      <div class="preview" id="preview"></div>
+    </div>
+  </main>
+
+  <section class="conv" id="conv" aria-label="التحويلات">
+    <div class="toast" id="cvToast" role="status"></div>
+    <div class="cv-tabs" id="cvTabs" role="tablist" aria-label="أقسام التحويل"></div>
+    <div class="cv-body" id="cvBody"></div>
+    <div class="cv-keys" id="cvKeys" dir="ltr" role="group" aria-label="لوحة أرقام التحويل"></div>
+  </section>
+
+  <div class="pads">
+  <section class="sci-pad" id="sciPad" aria-label="الدوال العلمية" dir="ltr">
+    <button class="btn sci fn" type="button" data-a="fn" data-v="sin(" aria-label="جيب">sin</button>
+    <button class="btn sci fn" type="button" data-a="fn" data-v="cos(" aria-label="جيب التمام">cos</button>
+    <button class="btn sci fn" type="button" data-a="fn" data-v="tan(" aria-label="ظل">tan</button>
+    <button class="btn sci op" type="button" data-a="fn" data-v="log(" aria-label="لوغاريتم عشري">log</button>
+    <button class="btn sci op" type="button" data-a="fn" data-v="ln(" aria-label="لوغاريتم طبيعي">ln</button>
+    <button class="btn sci digit" type="button" data-a="post" data-v="!" aria-label="مضروب">!</button>
+
+    <button class="btn sci fn" type="button" data-a="fn" data-v="sin⁻¹(" aria-label="معكوس الجيب">sin⁻¹</button>
+    <button class="btn sci fn" type="button" data-a="fn" data-v="cos⁻¹(" aria-label="معكوس جيب التمام">cos⁻¹</button>
+    <button class="btn sci fn" type="button" data-a="fn" data-v="tan⁻¹(" aria-label="معكوس الظل">tan⁻¹</button>
+    <button class="btn sci op" type="button" data-a="fn" data-v="√(" aria-label="جذر تربيعي">√</button>
+    <button class="btn sci op" type="button" data-a="post" data-v="²" aria-label="تربيع">x²</button>
+    <button class="btn sci op" type="button" data-a="op" data-v="^" aria-label="أس">xʸ</button>
+
+    <button class="btn sci digit" type="button" data-a="lp" aria-label="قوس مفتوح">(</button>
+    <button class="btn sci digit" type="button" data-a="rp" aria-label="قوس مغلق">)</button>
+    <button class="btn sci digit" type="button" data-a="k" data-v="π" aria-label="باي">π</button>
+    <button class="btn sci digit" type="button" data-a="k" data-v="e" aria-label="العدد النيبيري e">e</button>
+    <button class="btn sci mode wide" type="button" id="degBtn" data-a="deg" aria-label="تبديل الدرجات والراديان">DEG</button>
+  </section>
+  <section class="keypad" aria-label="لوحة الأزرار">
+    <button class="btn fn" type="button" data-a="ac" aria-label="مسح الكل">AC</button>
+    <button class="btn fn" type="button" data-a="bs" aria-label="حذف رقم">
+      <svg viewBox="0 0 24 24"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg>
+    </button>
+    <button class="btn fn" type="button" data-a="pct" aria-label="نسبة مئوية">%</button>
+    <button class="btn op" type="button" data-a="op" data-v="÷" aria-label="قسمة">÷</button>
+
+    <button class="btn digit" type="button" data-a="d" data-v="7">7</button>
+    <button class="btn digit" type="button" data-a="d" data-v="8">8</button>
+    <button class="btn digit" type="button" data-a="d" data-v="9">9</button>
+    <button class="btn op" type="button" data-a="op" data-v="×" aria-label="ضرب">×</button>
+
+    <button class="btn digit" type="button" data-a="d" data-v="4">4</button>
+    <button class="btn digit" type="button" data-a="d" data-v="5">5</button>
+    <button class="btn digit" type="button" data-a="d" data-v="6">6</button>
+    <button class="btn op" type="button" data-a="op" data-v="−" aria-label="طرح">−</button>
+
+    <button class="btn digit" type="button" data-a="d" data-v="1">1</button>
+    <button class="btn digit" type="button" data-a="d" data-v="2">2</button>
+    <button class="btn digit" type="button" data-a="d" data-v="3">3</button>
+    <button class="btn op" type="button" data-a="op" data-v="+" aria-label="جمع">+</button>
+
+    <button class="btn digit" type="button" data-a="sign" aria-label="تغيير الإشارة">±</button>
+    <button class="btn digit" type="button" data-a="d" data-v="0">0</button>
+    <button class="btn digit" type="button" data-a="dot" aria-label="الفاصلة العشرية">.</button>
+    <button class="btn eq" type="button" data-a="eq" aria-label="يساوي"><span>=</span></button>
+  </section>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ================= الحالة والتخزين ================= */
+const BIN = ['+', '−', '×', '÷', '^'];   // عمليات ثنائية
+const OPS = BIN;
+const FUNCS = ['sin(', 'cos(', 'tan(', 'sin⁻¹(', 'cos⁻¹(', 'tan⁻¹(', 'log(', 'ln(', '√('];
+const CONSTS = ['π', 'e'];
+const POST = ['!', '²'];                // عمليات لاحقة (بعد الرقم)
+const MAX_DIGITS = 15;
+const $ = s => document.querySelector(s);
+
+const exprEl = $('#expr'), resEl = $('#result'), prevEl = $('#preview');
+const screenEl = $('#screen');
+const histPanel = $('#history'), histList = $('#histList');
+const histBtn = $('#histBtn'), hapBtn = $('#hapBtn'), sciBtn = $('#sciBtn'), degBtn = $('#degBtn'), appEl = $('#app');
+const padsEl = document.querySelector('.pads');
+const toastEl = $('#toast'), clearHistBtn = $('#clearHist');
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+const S = {
+  tokens: [],      // أرقام وعمليات سبق تثبيتها
+  cur: '',         // الرقم الجاري إدخاله
+  done: false,     // تم الضغط على =
+  error: false,
+  fresh: false,    // الرقم الحالي ناتج عن %/± فالرقم التالي يستبدله
+  result: '',
+  lastExpr: '',
+  errMsg: '',
+  errExpr: '',
+  haptic: store.get('calcpro.haptic', true) !== false,
+  history: store.get('calcpro.history', []),
+  deg: store.get('calcpro.deg', true) !== false,   // درجات (true) أو راديان (false)
+  sci: store.get('calcpro.sci', false) === true
+};
+if (!Array.isArray(S.history)) S.history = [];
+
+/* ================= الحساب (بدون eval) ================= */
+const fix = n => Number(n.toPrecision(15));
+
+function fact(n) {
+  if (!Number.isInteger(n) || n < 0) throw new Error('domain');
+  if (n > 170) throw new Error('overflow');
+  let r = 1;
+  for (let i = 2; i <= n; i++) r *= i;
+  return r;
+}
+
+function pw(b, e) {
+  const r = Math.pow(b, e);
+  if (Number.isNaN(r)) throw new Error('domain');
+  if (!isFinite(r)) throw new Error(b === 0 ? 'div0' : 'overflow');
+  return r;
+}
+
+function applyFn(name, x) {
+  const toRad = v => (S.deg ? v * Math.PI / 180 : v);
+  const fromRad = v => (S.deg ? v * 180 / Math.PI : v);
+  const z = v => (Math.abs(v) < 1e-14 ? 0 : v);   // تنظيف الأخطاء الصغيرة جداً
+  switch (name) {
+    case 'sin(': return fix(z(Math.sin(toRad(x))));
+    case 'cos(': return fix(z(Math.cos(toRad(x))));
+    case 'tan(': {
+      const r = toRad(x);
+      if (Math.abs(Math.cos(r)) < 1e-14) throw new Error('domain');
+      return fix(z(Math.tan(r)));
+    }
+    case 'sin⁻¹(': if (x < -1 || x > 1) throw new Error('domain'); return fix(fromRad(Math.asin(x)));
+    case 'cos⁻¹(': if (x < -1 || x > 1) throw new Error('domain'); return fix(fromRad(Math.acos(x)));
+    case 'tan⁻¹(': return fix(fromRad(Math.atan(x)));
+    case 'log(': if (x <= 0) throw new Error('domain'); return fix(Math.log10(x));
+    case 'ln(': if (x <= 0) throw new Error('domain'); return fix(Math.log(x));
+    case '√(': if (x < 0) throw new Error('domain'); return fix(Math.sqrt(x));
+  }
+  throw new Error('syntax');
+}
+
+/* محلّل تعبيرات: + − × ÷ ^ ( ) دوال ! ² وثوابت — بدون eval */
+function calc(arr) {
+  let i = 0;
+  const isNum = t => /^-?(\d|\.)/.test(t);
+  function expr() {
+    let v = term();
+    while (arr[i] === '+' || arr[i] === '−') {
+      const op = arr[i++], r = term();
+      v = op === '+' ? v + r : v - r;
+    }
+    return v;
+  }
+  function term() {
+    let v = power();
+    while (arr[i] === '×' || arr[i] === '÷') {
+      const op = arr[i++], r = power();
+      if (op === '×') v *= r;
+      else { if (r === 0) throw new Error('div0'); v /= r; }
+    }
+    return v;
+  }
+  function power() {
+    if (arr[i] === '−') { i++; return -power(); }     // سالب أحادي
+    const b = postfix();
+    if (arr[i] === '^') { i++; return pw(b, power()); }  // ترابط من اليمين
+    return b;
+  }
+  function postfix() {
+    let v = primary();
+    while (arr[i] === '!' || arr[i] === '²') v = arr[i++] === '!' ? fact(v) : v * v;
+    return v;
+  }
+  function primary() {
+    const t = arr[i++];
+    if (t === undefined) throw new Error('syntax');
+    if (isNum(t)) return parseFloat(t);
+    if (t === 'π') return Math.PI;
+    if (t === 'e') return Math.E;
+    if (t === '(' || FUNCS.includes(t)) {
+      const v = expr();
+      if (arr[i] === ')') i++;
+      else if (i < arr.length) throw new Error('syntax');   // قوس ناقص في النهاية مسموح
+      return t === '(' ? v : applyFn(t, v);
+    }
+    throw new Error('syntax');
+  }
+  const r = expr();
+  if (i < arr.length) throw new Error('syntax');
+  if (!isFinite(r)) throw new Error('overflow');
+  return fix(r);
+}
+
+function numToStr(n) {
+  if (n === 0) return '0';
+  const a = Math.abs(n);
+  if (a >= 1e15 || a < 1e-9) return n.toExponential(6).replace(/\.?0+e/, 'e');
+  let s = n.toString();
+  if (/e/.test(s)) s = n.toFixed(12).replace(/\.?0+$/, '');
+  return s;
+}
+
+/* ================= التنسيق ================= */
+function group(s) {
+  let neg = false;
+  if (s[0] === '-') { neg = true; s = s.slice(1); }
+  if (!/e/i.test(s)) {
+    const p = s.split('.');
+    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    s = p.join('.');
+  }
+  return (neg ? '−' : '') + s;
+}
+
+const isNumTok = t => typeof t === 'string' && /^-?(\d|\.)/.test(t);
+
+function isUnary(arr, i) {
+  if (arr[i] !== '−') return false;
+  const p = arr[i - 1];
+  return i === 0 || BIN.includes(p) || p === '(' || FUNCS.includes(p);
+}
+
+function depthOf(arr) {
+  let d = 0;
+  for (const t of arr) {
+    if (t === '(' || FUNCS.includes(t)) d++;
+    else if (t === ')') d--;
+  }
+  return d;
+}
+
+function valueEnded() {   // هل انتهى التعبير بقيمة (رقم/ثابت/قوس مغلق/! ²)؟
+  const l = S.tokens[S.tokens.length - 1];
+  return l !== undefined && (l === ')' || CONSTS.includes(l) || POST.includes(l) || isNumTok(l));
+}
+
+const nontrivial = a => a.length > 0 && !(a.length === 1 && isNumTok(a[0]));
+
+function exprText(arr) {
+  return arr.map((t, i) => {
+    if (t === '−' && isUnary(arr, i)) return '−';
+    if (t === '^') return '^';
+    if (BIN.includes(t)) return ' ' + t + ' ';
+    if (isNumTok(t)) {
+      const p = arr[i - 1], nx = arr[i + 1];
+      const afterOpen = p === '(' || FUNCS.includes(p) || (p === '−' && isUnary(arr, i - 1));
+      const wrap = t[0] === '-' && ((i > 0 && !afterOpen) || nx === '²' || nx === '!' || nx === '^');
+      return wrap ? '(' + group(t) + ')' : group(t);
+    }
+    return t;
+  }).join('');
+}
+
+function full() {
+  const a = S.tokens.slice();
+  if (S.cur !== '') a.push(S.cur);
+  const clean = a.map(x => OPS.includes(x) ? x : x.replace(/\.$/, ''));
+  while (clean.length && BIN.includes(clean[clean.length - 1])) clean.pop();
+  for (let d = depthOf(clean); d > 0; d--) clean.push(')');   // إغلاق الأقواس الناقصة تلقائياً
+  return clean;
+}
+
+/* ================= العرض ================= */
+function fit(start) {
+  let size = start || 68;
+  // لا يتجاوز ارتفاع السطر الكبير المساحة المتاحة (مهم في الوضع العلمي حيث الشاشة أقصر)
+  const room = screenEl.clientHeight - exprEl.offsetHeight - (prevEl.style.display === 'none' ? 0 : prevEl.offsetHeight) - 22;
+  const cap = Math.floor(room / 1.15);
+  if (cap >= 30 && cap < size) size = cap;
+  resEl.style.fontSize = size + 'px';
+  const max = resEl.clientWidth;
+  while (resEl.scrollWidth > max && size > 26) {
+    size -= 2;
+    resEl.style.fontSize = size + 'px';
+  }
+  resEl.scrollLeft = resEl.scrollWidth;
+}
+
+function render() {
+  let line = '', big = '0', small = '', cls = '';
+  if (S.error) {
+    line = S.errExpr; big = S.errMsg; cls = 'error';
+  } else if (S.done) {
+    // بعد = : العملية سطر صغير رمادي والنتيجة كبيرة جداً
+    line = S.lastExpr + ' ='; big = group(S.result); cls = 'done';
+  } else {
+    // أثناء الإدخال: العملية كاملة بحجم كبير
+    const parts = S.tokens.concat(S.cur !== '' ? [S.cur] : []);
+    if (parts.length) big = exprText(parts).trim();
+    const a = full();
+    if (nontrivial(a)) {
+      try { small = '= ' + group(numToStr(calc(a))); } catch (e) {}
+    }
+  }
+  exprEl.textContent = line;
+  resEl.textContent = big;
+  prevEl.textContent = small;
+  prevEl.style.display = S.done ? 'none' : '';   // بعد = تتسع النتيجة بدل سطر المعاينة
+  resEl.className = 'result' + (cls ? ' ' + cls : '');
+  fit(S.done ? 96 : 68);
+  exprEl.scrollLeft = exprEl.scrollWidth;
+}
+
+/* حركة الانتقال عند = : العملية تصغر وتبهت إلى الأعلى، والنتيجة تكبر وتضيء */
+function playEquals(snap) {
+  if (!snap || typeof resEl.animate !== 'function') return;
+  try {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  } catch (e) {}
+  const ease = 'cubic-bezier(.2,.8,.2,1)';
+  const ratio = Math.min(4, (snap.size || 68) / 26);
+  const dy = snap.top - exprEl.getBoundingClientRect().top;
+  exprEl.animate([
+    { transform: 'translateY(' + dy + 'px) scale(' + ratio + ')', color: '#ffffff', opacity: 1 },
+    { transform: 'translateY(0) scale(1)', color: '#7d7d86', opacity: 1 }
+  ], { duration: 380, easing: ease });
+  resEl.animate([
+    { opacity: 0, transform: 'scale(.72)', filter: 'blur(8px)', textShadow: '0 0 40px rgba(255,255,255,.95)' },
+    { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)', textShadow: '0 0 28px rgba(255,255,255,.22)' }
+  ], { duration: 460, delay: 70, easing: ease, fill: 'backwards' });
+}
+
+/* ================= العمليات ================= */
+function reset() {
+  S.tokens = []; S.cur = ''; S.done = false; S.error = false;
+  S.fresh = false; S.result = ''; S.lastExpr = ''; S.errMsg = ''; S.errExpr = '';
+}
+
+function setError(e, exprStr) {
+  S.error = true;
+  const msgs = { div0: 'لا يمكن القسمة على صفر', domain: 'قيمة غير صالحة', syntax: 'تعبير غير صالح', overflow: 'الرقم كبير جداً' };
+  S.errMsg = (e && msgs[e.message]) || 'خطأ';
+  S.errExpr = exprStr || '';
+  S.tokens = []; S.cur = ''; S.done = false;
+}
+
+function commitCur() {
+  S.tokens.push(S.cur.replace(/\.$/, ''));
+  S.cur = '';
+}
+
+function digitCount(s) { return s.replace(/[^0-9]/g, '').length; }
+
+function inDigit(v) {
+  if (S.error || S.done) reset();
+  if (S.fresh) { S.cur = ''; S.fresh = false; }
+  if (S.cur === '' && valueEnded()) S.tokens.push('×');
+  if (S.cur === '0' || S.cur === '-0') {
+    if (v === '0') return;
+    S.cur = (S.cur === '-0' ? '-' : '') + v;
+  } else {
+    if (digitCount(S.cur) >= MAX_DIGITS) return;
+    S.cur += v;
+  }
+}
+
+function inDot() {
+  if (S.error || S.done) reset();
+  if (S.fresh) { S.cur = ''; S.fresh = false; }
+  if (S.cur.includes('.')) return;
+  if (S.cur === '') {
+    if (valueEnded()) S.tokens.push('×');
+    S.cur = '0.';
+  } else S.cur += '.';
+}
+
+function inOp(o) {
+  S.fresh = false;
+  if (S.error) { reset(); S.tokens = ['0', o]; return; }
+  if (S.done) {
+    S.tokens = [S.result, o]; S.cur = ''; S.done = false; S.result = ''; S.lastExpr = '';
+    return;
+  }
+  if (S.cur !== '') { commitCur(); S.tokens.push(o); return; }
+  const n = S.tokens.length;
+  if (n === 0) { S.tokens = ['0', o]; return; }
+  const l = S.tokens[n - 1];
+  if (BIN.includes(l)) {
+    if (isUnary(S.tokens, n - 1)) return;      // السالب الأحادي لا يُستبدل
+    S.tokens[n - 1] = o;
+  } else if (valueEnded()) S.tokens.push(o);
+  else if (o === '−') S.tokens.push('−');       // سالب أحادي بعد ( أو دالة
+}
+
+function inPct() {
+  if (S.error) return;
+  let src;
+  if (S.cur !== '') src = S.cur;
+  else if (S.done) src = S.result;
+  else return;
+  try {
+    let v = parseFloat(src);
+    if (S.done) { S.tokens = []; S.done = false; S.result = ''; S.lastExpr = ''; }
+    const t = S.tokens, n = t.length, last = t[n - 1];
+    if (n >= 2 && (last === '+' || last === '−') && !isUnary(t, n - 1) && depthOf(t) === 0) {
+      const base = calc(t.slice(0, -1));
+      v = fix(base * v / 100);
+    } else {
+      v = fix(v / 100);
+    }
+    S.cur = numToStr(v);
+    S.fresh = true;
+  } catch (e) { setError(e, ''); }
+}
+
+function inSign() {
+  if (S.error) return;
+  if (S.done) {
+    S.tokens = []; S.cur = S.result; S.done = false; S.result = ''; S.lastExpr = '';
+    S.fresh = true;
+  }
+  if (S.cur === '') {
+    if (valueEnded()) S.tokens.push('×');
+    S.cur = '-0';
+  } else S.cur = S.cur[0] === '-' ? S.cur.slice(1) : '-' + S.cur;
+}
+
+function inBack() {
+  if (S.error) { reset(); return; }
+  if (S.done) {
+    S.tokens = []; S.cur = S.result; S.done = false; S.result = ''; S.lastExpr = '';
+  }
+  S.fresh = false;
+  if (S.cur !== '') {
+    S.cur = S.cur.slice(0, -1);
+    if (S.cur === '-') S.cur = '';
+    return;
+  }
+  if (S.tokens.length) {
+    S.tokens.pop();
+    // بعد حذف أي عنصر نعيد الرقم السابق إلى خانة الإدخال ليكمل المستخدم التعديل عليه
+    if (S.tokens.length && isNumTok(S.tokens[S.tokens.length - 1])) S.cur = S.tokens.pop();
+  }
+}
+
+/* ===== إدخال علمي ===== */
+// دالة أو ثابت أو قوس مفتوح: يُدرج × تلقائياً إن سبقته قيمة
+function inTok(tok) {
+  if (S.error || S.done) reset();
+  S.fresh = false;
+  if (S.cur === '-0') { S.cur = ''; S.tokens.push('−'); }
+  else if (S.cur !== '') { commitCur(); S.tokens.push('×'); }
+  else if (valueEnded()) S.tokens.push('×');
+  S.tokens.push(tok);
+}
+
+function inClose() {
+  if (S.error || S.done) return;
+  if (depthOf(S.tokens) <= 0) return;
+  if (S.cur !== '') commitCur();
+  else if (!valueEnded()) return;
+  S.tokens.push(')');
+  S.fresh = false;
+}
+
+function inPost(tok) {   // ! أو ²
+  if (S.error) return;
+  if (S.done) {
+    S.tokens = [S.result]; S.cur = ''; S.done = false; S.result = ''; S.lastExpr = '';
+  }
+  S.fresh = false;
+  if (S.cur !== '') commitCur();
+  else if (!valueEnded()) return;
+  S.tokens.push(tok);
+}
+
+function inClear() { reset(); }
+
+function inEq() {
+  if (S.error || S.done) return false;
+  const a = full();
+  if (!nontrivial(a)) return false;
+  const expr = exprText(a);
+  try {
+    const r = calc(a);
+    S.result = numToStr(r);
+    S.lastExpr = expr;
+    S.tokens = []; S.cur = ''; S.done = true; S.fresh = false;
+    addHistory(expr, S.result);
+    return true;
+  } catch (e) {
+    setError(e, expr + ' =');
+    return false;
+  }
+}
+
+/* ================= السجل ================= */
+function addHistory(e, r) {
+  S.history.unshift({ e, r });
+  if (S.history.length > 60) S.history.length = 60;
+  store.set('calcpro.history', S.history);
+}
+
+function renderHistory() {
+  histList.textContent = '';
+  if (!S.history.length) {
+    const p = document.createElement('div');
+    p.className = 'empty';
+    p.textContent = 'لا توجد عمليات بعد';
+    histList.appendChild(p);
+    return;
+  }
+  S.history.forEach(h => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'hitem';
+    const e = document.createElement('span'); e.className = 'he'; e.textContent = h.e + ' =';
+    const r = document.createElement('span'); r.className = 'hr'; r.textContent = group(String(h.r));
+    b.appendChild(e); b.appendChild(r);
+    b.addEventListener('click', () => useHistory(h));
+    histList.appendChild(b);
+  });
+}
+
+function useHistory(h) {
+  if (S.error || S.done) reset();
+  S.cur = String(h.r);
+  S.fresh = true;
+  closeHistory();
+  render();
+}
+
+function openHistory() {
+  renderHistory();
+  histPanel.classList.add('open');
+  histBtn.classList.add('on');
+  histBtn.setAttribute('aria-expanded', 'true');
+}
+function closeHistory() {
+  histPanel.classList.remove('open');
+  histBtn.classList.remove('on');
+  histBtn.setAttribute('aria-expanded', 'false');
+}
+function toggleHistory() {
+  if (histPanel.classList.contains('open')) closeHistory(); else openHistory();
+}
+
+/* ================= الاهتزاز والتنبيه ================= */
+function buzz(ms) {
+  if (!S.haptic) return;
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+}
+
+let toastTimer;
+function toast(m) {
+  toastEl.textContent = m;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1500);
+}
+
+function setHaptic(v, announce) {
+  S.haptic = v;
+  store.set('calcpro.haptic', v);
+  hapBtn.classList.toggle('off', !v);
+  hapBtn.setAttribute('aria-pressed', String(v));
+  if (announce) {
+    const supported = typeof navigator !== 'undefined' && 'vibrate' in navigator;
+    toast(v ? (supported ? 'الاهتزاز: مفعّل' : 'هذا المتصفح لا يدعم الاهتزاز') : 'الاهتزاز: معطّل');
+    if (v) buzz(25);
+  }
+}
+
+/* ================= ربط الأزرار ================= */
+function act(b) {
+  const a = b.dataset.a, v = b.dataset.v;
+  closeHistory();
+  let popped = false;
+  const snap = a === 'eq'
+    ? { top: resEl.getBoundingClientRect().top, size: parseFloat(resEl.style.fontSize) || 68 }
+    : null;
+  switch (a) {
+    case 'd': inDigit(v); break;
+    case 'dot': inDot(); break;
+    case 'op': inOp(v); break;
+    case 'pct': inPct(); break;
+    case 'sign': inSign(); break;
+    case 'bs': inBack(); break;
+    case 'ac': inClear(); break;
+    case 'fn': case 'k': case 'lp': inTok(a === 'lp' ? '(' : v); break;
+    case 'rp': inClose(); break;
+    case 'post': inPost(v); break;
+    case 'deg': setDeg(!S.deg); break;
+    case 'eq': popped = inEq(); break;
+  }
+  render();
+  if (popped) playEquals(snap);
+}
+
+document.querySelectorAll('.btn, .tbtn').forEach(b => {
+  const isKey = b.classList.contains('btn');
+  let t0 = 0;
+  const release = () => {
+    const wait = Math.max(0, 140 - (performance.now() - t0));
+    setTimeout(() => b.classList.remove('active'), wait);
+  };
+  let pend = null;   // ضغطة لمس مؤجلة عندما تكون لوحة الأزرار قابلة للتمرير
+  b.addEventListener('pointerdown', e => {
+    t0 = performance.now();
+    b.classList.add('active');
+    if (isKey) {
+      if (padsEl.classList.contains('scroll') && e.pointerType !== 'mouse') {
+        pend = { x: e.clientX, y: e.clientY };   // ننتظر الرفع: إن بدأ التمرير تُلغى الضغطة
+        return;
+      }
+      buzz(b.dataset.a === 'eq' ? 22 : 12);
+      act(b);
+    }
+  });
+  b.addEventListener('pointermove', e => {
+    if (pend && Math.hypot(e.clientX - pend.x, e.clientY - pend.y) > 10) pend = null;
+  });
+  b.addEventListener('pointerup', () => {
+    if (pend) {
+      pend = null;
+      buzz(b.dataset.a === 'eq' ? 22 : 12);
+      act(b);
+    }
+  });
+  b.addEventListener('pointercancel', () => { pend = null; });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, release));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  // تفعيل لوحة المفاتيح / قارئ الشاشة (النقر الحقيقي detail = 0)
+  if (isKey) b.addEventListener('click', e => { if (e.detail === 0) act(b); });
+});
+
+histBtn.addEventListener('click', toggleHistory);
+hapBtn.addEventListener('click', () => setHaptic(!S.haptic, true));
+clearHistBtn.addEventListener('click', () => {
+  S.history = [];
+  store.set('calcpro.history', S.history);
+  renderHistory();
+});
+sciBtn.addEventListener('click', () => setSci(!S.sci, true));
+window.addEventListener('resize', () => { render(); checkPadsScroll(); });
+
+function setDeg(v) {
+  S.deg = !!v;
+  store.set('calcpro.deg', S.deg);
+  degBtn.textContent = S.deg ? 'DEG' : 'RAD';
+  degBtn.setAttribute('aria-label', S.deg ? 'الزوايا بالدرجات، اضغط للتبديل إلى الراديان' : 'الزوايا بالراديان، اضغط للتبديل إلى الدرجات');
+}
+
+function checkPadsScroll() {   // تمرير اللوحة عند الحاجة فقط
+  padsEl.classList.remove('scroll');
+  const k = padsEl.lastElementChild;   // لوحة الأرقام: هل تتجاوز حدود منطقة الأزرار؟
+  if (k && k.getBoundingClientRect().bottom > padsEl.getBoundingClientRect().bottom + 12) padsEl.classList.add('scroll');
+  else padsEl.scrollTop = 0;
+}
+
+function setSci(v, announce) {
+  S.sci = !!v;
+  store.set('calcpro.sci', S.sci);
+  appEl.classList.toggle('sci', S.sci);
+  sciBtn.classList.toggle('on', S.sci);
+  sciBtn.setAttribute('aria-pressed', String(S.sci));
+  checkPadsScroll();
+  if (announce) { closeHistory(); render(); }
+}
+
+setHaptic(S.haptic, false);
+setDeg(S.deg);
+setSci(S.sci, false);
+render();
+
+/* ================= PWA: تسجيل الـ Service Worker ================= */
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+<script>
+/* =====================================================================
+   CalcPro — قسم التحويلات
+   نسب مئوية • عملات (أسعار حية + نسخة محفوظة للعمل بدون إنترنت) • وحدات
+   الوحدات والنسب تعمل بالكامل بدون إنترنت. ملفّ مستقل لا يغيّر منطق الآلة الحاسبة.
+   ===================================================================== */
+(function () {
+'use strict';
+const q = s => document.querySelector(s);
+const convEl = q('#conv'), cvBtn = q('#cvBtn'), tabsEl = q('#cvTabs'), bodyEl = q('#cvBody'), keysEl = q('#cvKeys'), cvToast = q('#cvToast');
+if (!convEl || !cvBtn || !tabsEl || !bodyEl || !keysEl) return;
+
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const MAXD = 15;
+
+/* ---------------------------------------------------------------------
+   تنسيق الأرقام
+   --------------------------------------------------------------------- */
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+const supNum = e => String(e).replace('-', '⁻').replace(/\d/g, d => SUP[d]);
+
+function fmt(n) {                      // عرض رقمي: 12 رقماً معنوياً كحد أقصى، فواصل آلاف، بدون ضجيج الفاصلة العائمة
+  if (typeof n !== 'number' || !isFinite(n)) return '—';
+  if (n === 0) return '0';
+  const r = Number(n.toPrecision(15)), a = Math.abs(r);   // 15 خانة تزيل ضجيج الفاصلة العائمة وتُبقي الأعداد الصحيحة كاملة
+  if (a >= 1e15 || a < 1e-9) {
+    const p = Number(n.toPrecision(12)).toExponential(8).split('e');
+    return group(String(Number(p[0]))) + ' × 10' + supNum(parseInt(p[1], 10));
+  }
+  let s;
+  if (Number.isInteger(r)) s = String(r);
+  else {
+    const dec = Math.min(20, Math.max(0, 11 - Math.floor(Math.log10(a))));
+    s = r.toFixed(dec).replace(/0+$/, '').replace(/\.$/, '');
+  }
+  return group(s);
+}
+
+function fmtCur(n) {                   // مبالغ العملات: خانتان عشريتان على الأقل وأربع كحد أقصى
+  if (typeof n !== 'number' || !isFinite(n)) return '—';
+  const a = Math.abs(n);
+  if (a === 0) return '0';
+  if (a >= 1e15) return fmt(n);
+  if (a < 0.01) return fmt(Number(n.toPrecision(6)));
+  let s = n.toFixed(a >= 1000 ? 2 : 4);
+  let parts = s.split('.'), d = (parts[1] || '').replace(/0+$/, '');
+  if (d.length < 2) d = d.padEnd(2, '0');
+  if (/^-?0$/.test(parts[0]) && /^0+$/.test(d)) return '0';
+  return group(parts[0] + '.' + d);
+}
+
+function plain(n) {                    // نص قابل للتحرير/النسخ بدون فواصل
+  if (typeof n !== 'number' || !isFinite(n)) return '';
+  if (n === 0) return '0';
+  const r = Number(n.toPrecision(15)), a = Math.abs(r);
+  if (a >= 1e15 || a < 1e-9) return String(Number(n.toPrecision(12)));
+  if (Number.isInteger(r)) return String(r);
+  const dec = Math.min(20, Math.max(0, 11 - Math.floor(Math.log10(a))));
+  return r.toFixed(dec).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+const numOf = t => { const n = parseFloat(t); return isNaN(n) ? NaN : n; };
+
+function toFraction(x, maxD) {         // كسر اعتيادي بالكسور المتصلة
+  maxD = maxD || 10000;
+  const neg = x < 0; x = Math.abs(x);
+  if (x === 0) return { n: 0, d: 1, exact: true };
+  let h0 = 0, h1 = 1, k0 = 1, k1 = 0, b = x;
+  for (let i = 0; i < 40; i++) {
+    const a = Math.floor(b + 1e-12);
+    const h2 = a * h1 + h0, k2 = a * k1 + k0;
+    if (k2 > maxD) break;
+    h0 = h1; h1 = h2; k0 = k1; k1 = k2;
+    const fr = b - a;
+    if (Math.abs(x - h1 / k1) < 1e-12 * Math.max(1, x) || fr < 1e-12) break;
+    b = 1 / fr;
+  }
+  return { n: neg ? -h1 : h1, d: k1, exact: Math.abs(x - h1 / k1) < 1e-9 * Math.max(1, x) };
+}
+
+/* ---------------------------------------------------------------------
+   تعريف الوحدات (كل وحدة: to → الوحدة الأساسية، from ← منها)
+   --------------------------------------------------------------------- */
+const L = (id, name, sym, f, g) => ({ id, name, sym, g, to: x => x * f, from: b => b / f });
+
+const LENGTH = [
+  L('km', 'كيلومتر', 'km', 1000, 'متري'), L('m', 'متر', 'm', 1, 'متري'), L('cm', 'سنتيمتر', 'cm', 0.01, 'متري'),
+  L('mm', 'ملّيمتر', 'mm', 0.001, 'متري'), L('um', 'ميكرومتر', 'µm', 1e-6, 'متري'), L('nm', 'نانومتر', 'nm', 1e-9, 'متري'),
+  L('mi', 'ميل', 'mi', 1609.344, 'إمبراطوري / أمريكي'), L('yd', 'ياردة', 'yd', 0.9144, 'إمبراطوري / أمريكي'),
+  L('ft', 'قدم', 'ft', 0.3048, 'إمبراطوري / أمريكي'), L('in', 'بوصة', 'in', 0.0254, 'إمبراطوري / أمريكي'),
+  L('nmi', 'ميل بحري', 'nmi', 1852, 'أخرى'), L('ly', 'سنة ضوئية', 'ly', 9460730472580800, 'أخرى')
+];
+const MASS = [
+  L('t', 'طن متري', 't', 1000, 'متري'), L('kg', 'كيلوغرام', 'kg', 1, 'متري'), L('g', 'غرام', 'g', 0.001, 'متري'),
+  L('mg', 'ملّيغرام', 'mg', 1e-6, 'متري'), L('ug', 'ميكروغرام', 'µg', 1e-9, 'متري'),
+  L('lb', 'رطل', 'lb', 0.45359237, 'إمبراطوري / أمريكي'), L('oz', 'أونصة', 'oz', 0.028349523125, 'إمبراطوري / أمريكي'),
+  L('st', 'ستون', 'st', 6.35029318, 'إمبراطوري / أمريكي'), L('tus', 'طن أمريكي (قصير)', 'US ton', 907.18474, 'إمبراطوري / أمريكي'),
+  L('tuk', 'طن بريطاني (طويل)', 'UK ton', 1016.0469088, 'إمبراطوري / أمريكي'),
+  L('ct', 'قيراط', 'ct', 0.0002, 'أخرى'), L('ozt', 'أونصة تروي (ذهب)', 'oz t', 0.0311034768, 'أخرى')
+];
+const TEMP = [   // الوحدة الأساسية: كلفن
+  { id: 'c', name: 'سيلسيوس', sym: '°C', to: x => x + 273.15, from: k => k - 273.15 },
+  { id: 'f', name: 'فهرنهايت', sym: '°F', to: x => (x + 459.67) * 5 / 9, from: k => k * 9 / 5 - 459.67 },
+  { id: 'k', name: 'كلفن', sym: 'K', to: x => x, from: k => k },
+  { id: 'r', name: 'رانكين', sym: '°R', to: x => x * 5 / 9, from: k => k * 9 / 5 }
+];
+const AREA = [
+  L('km2', 'كيلومتر مربع', 'km²', 1e6, 'متري'), L('ha', 'هكتار', 'ha', 1e4, 'متري'), L('dunam', 'دونم (1000 م²)', 'دونم', 1000, 'متري'),
+  L('m2', 'متر مربع', 'm²', 1, 'متري'), L('cm2', 'سنتيمتر مربع', 'cm²', 1e-4, 'متري'), L('mm2', 'ملّيمتر مربع', 'mm²', 1e-6, 'متري'),
+  L('mi2', 'ميل مربع', 'mi²', 2589988.110336, 'إمبراطوري / أمريكي'), L('ac', 'إيكر (فدان أمريكي)', 'ac', 4046.8564224, 'إمبراطوري / أمريكي'),
+  L('yd2', 'ياردة مربعة', 'yd²', 0.83612736, 'إمبراطوري / أمريكي'), L('ft2', 'قدم مربعة', 'ft²', 0.09290304, 'إمبراطوري / أمريكي'),
+  L('in2', 'بوصة مربعة', 'in²', 0.00064516, 'إمبراطوري / أمريكي'), L('fed', 'فدان مصري', 'فدان', 4200.833, 'أخرى')
+];
+const VOLUME = [
+  L('m3', 'متر مكعب', 'm³', 1000, 'متري'), L('l', 'لتر', 'L', 1, 'متري'), L('ml', 'ملّيلتر', 'mL', 0.001, 'متري'), L('cm3', 'سنتيمتر مكعب', 'cm³', 0.001, 'متري'),
+  L('galus', 'غالون أمريكي', 'gal US', 3.785411784, 'أمريكي'), L('qt', 'كوارت أمريكي', 'qt', 0.946352946, 'أمريكي'),
+  L('pt', 'باينت أمريكي', 'pt', 0.473176473, 'أمريكي'), L('cup', 'كوب أمريكي', 'cup', 0.2365882365, 'أمريكي'),
+  L('floz', 'أونصة سائلة أمريكية', 'fl oz', 0.0295735295625, 'أمريكي'), L('tbsp', 'ملعقة كبيرة (أمريكية)', 'tbsp', 0.01478676478125, 'أمريكي'),
+  L('tsp', 'ملعقة صغيرة (أمريكية)', 'tsp', 0.00492892159375, 'أمريكي'),
+  L('galuk', 'غالون بريطاني', 'gal UK', 4.54609, 'بريطاني وأخرى'), L('ft3', 'قدم مكعبة', 'ft³', 28.316846592, 'بريطاني وأخرى'),
+  L('in3', 'بوصة مكعبة', 'in³', 0.016387064, 'بريطاني وأخرى'), L('bbl', 'برميل نفط', 'bbl', 158.987294928, 'بريطاني وأخرى')
+];
+const SPEED = [
+  L('ms', 'متر/ثانية', 'm/s', 1), L('kmh', 'كيلومتر/ساعة', 'km/h', 1 / 3.6), L('mph', 'ميل/ساعة', 'mph', 0.44704),
+  L('kn', 'عقدة', 'kn', 1852 / 3600), L('fps', 'قدم/ثانية', 'ft/s', 0.3048),
+  L('mach', 'ماخ (مستوى البحر)', 'Mach', 340.294), L('c', 'سرعة الضوء', 'c', 299792458)
+];
+const TIME = [
+  L('ns', 'نانوثانية', 'ns', 1e-9), L('us', 'ميكروثانية', 'µs', 1e-6), L('ms', 'مللي ثانية', 'ms', 0.001), L('s', 'ثانية', 's', 1),
+  L('min', 'دقيقة', 'min', 60), L('h', 'ساعة', 'h', 3600), L('d', 'يوم', 'd', 86400), L('wk', 'أسبوع', 'wk', 604800),
+  L('mo', 'شهر (30.44 يوماً)', 'mo', 2629800), L('yr', 'سنة (365.25 يوماً)', 'yr', 31557600),
+  L('dec', 'عقد', 'dec', 315576000), L('cent', 'قرن', 'cent', 3155760000)
+];
+const DATA = [
+  L('bit', 'بت', 'bit', 0.125, 'بتات وبايتات'), L('B', 'بايت', 'B', 1, 'بايتات (عشري SI)'),
+  L('KB', 'كيلوبايت', 'KB', 1e3, 'بايتات (عشري SI)'), L('MB', 'ميغابايت', 'MB', 1e6, 'بايتات (عشري SI)'),
+  L('GB', 'غيغابايت', 'GB', 1e9, 'بايتات (عشري SI)'), L('TB', 'تيرابايت', 'TB', 1e12, 'بايتات (عشري SI)'), L('PB', 'بيتابايت', 'PB', 1e15, 'بايتات (عشري SI)'),
+  L('KiB', 'كيبيبايت', 'KiB', 1024, 'بايتات (ثنائي IEC)'), L('MiB', 'ميبيبايت', 'MiB', 1048576, 'بايتات (ثنائي IEC)'),
+  L('GiB', 'جيبيبايت', 'GiB', 1073741824, 'بايتات (ثنائي IEC)'), L('TiB', 'تيبيبايت', 'TiB', 1099511627776, 'بايتات (ثنائي IEC)'),
+  L('PiB', 'بيبيبايت', 'PiB', 1125899906842624, 'بايتات (ثنائي IEC)'),
+  L('kbit', 'كيلوبت', 'kbit', 125, 'بتات (سرعات الشبكات)'), L('Mbit', 'ميغابت', 'Mbit', 125000, 'بتات (سرعات الشبكات)'),
+  L('Gbit', 'غيغابت', 'Gbit', 1.25e8, 'بتات (سرعات الشبكات)'), L('Tbit', 'تيرابت', 'Tbit', 1.25e11, 'بتات (سرعات الشبكات)')
+];
+
+/* ---------------------------------------------------------------------
+   العملات
+   --------------------------------------------------------------------- */
+const CUR_NAME = {
+  USD: 'دولار أمريكي', EUR: 'يورو', GBP: 'جنيه إسترليني', JPY: 'ين ياباني', CHF: 'فرنك سويسري', CAD: 'دولار كندي', AUD: 'دولار أسترالي', CNY: 'يوان صيني',
+  SAR: 'ريال سعودي', AED: 'درهم إماراتي', KWD: 'دينار كويتي', QAR: 'ريال قطري', BHD: 'دينار بحريني', OMR: 'ريال عماني', JOD: 'دينار أردني', EGP: 'جنيه مصري',
+  ILS: 'شيكل إسرائيلي', LBP: 'ليرة لبنانية', SYP: 'ليرة سورية', IQD: 'دينار عراقي', YER: 'ريال يمني', SDG: 'جنيه سوداني', LYD: 'دينار ليبي', TND: 'دينار تونسي',
+  DZD: 'دينار جزائري', MAD: 'درهم مغربي', TRY: 'ليرة تركية', IRR: 'ريال إيراني', ZAR: 'راند جنوب أفريقي', NGN: 'نايرا نيجيرية', KES: 'شلن كيني',
+  INR: 'روبية هندية', PKR: 'روبية باكستانية', BDT: 'تاكا بنغلاديشية', LKR: 'روبية سريلانكية', IDR: 'روبية إندونيسية', MYR: 'رينغيت ماليزي', SGD: 'دولار سنغافوري',
+  THB: 'باهت تايلاندي', VND: 'دونغ فيتنامي', PHP: 'بيزو فلبيني', KRW: 'وون كوري جنوبي', HKD: 'دولار هونغ كونغ', TWD: 'دولار تايواني', NZD: 'دولار نيوزيلندي',
+  RUB: 'روبل روسي', UAH: 'هريفنيا أوكرانية', PLN: 'زلوتي بولندي', CZK: 'كورونا تشيكية', HUF: 'فورنت مجري', RON: 'ليو روماني', SEK: 'كرونة سويدية',
+  NOK: 'كرونة نرويجية', DKK: 'كرونة دنماركية', ISK: 'كرونة آيسلندية', BRL: 'ريال برازيلي', MXN: 'بيزو مكسيكي', ARS: 'بيزو أرجنتيني', CLP: 'بيزو تشيلي',
+  COP: 'بيزو كولومبي', PEN: 'سول بيروفي'
+};
+const CUR_GROUPS = [
+  ['الأشهر عالمياً', 'USD EUR GBP JPY CHF CAD AUD CNY'],
+  ['العالم العربي والشرق الأوسط', 'SAR AED KWD QAR BHD OMR JOD EGP ILS LBP SYP IQD YER SDG LYD TND DZD MAD TRY IRR'],
+  ['آسيا والمحيط الهادئ', 'INR PKR BDT LKR IDR MYR SGD THB VND PHP KRW HKD TWD NZD'],
+  ['أوروبا', 'RUB UAH PLN CZK HUF RON SEK NOK DKK ISK'],
+  ['أفريقيا والأمريكتان', 'ZAR NGN KES BRL MXN ARS CLP COP PEN']
+];
+const NOT_CUR = new Set(['XAU', 'XAG', 'XPT', 'XPD', 'XDR', 'XTS', 'XXX', 'XBA', 'XBB', 'XBC', 'XBD', 'XSU', 'XUA']);
+let ISO = null;
+try { if (typeof Intl.supportedValuesOf === 'function') ISO = new Set(Intl.supportedValuesOf('currency')); } catch (e) {}
+let DN = null;
+try { DN = new Intl.DisplayNames(['ar'], { type: 'currency' }); } catch (e) {}
+const curName = c => CUR_NAME[c] || (DN ? (function () { try { return DN.of(c) || c; } catch (e) { return c; } })() : c);
+
+/* ---------------------------------------------------------------------
+   أسعار الصرف: جلب حي + نسخة محفوظة محلياً
+   --------------------------------------------------------------------- */
+const RATE_KEY = 'calcpro.rates.v1';
+const STALE_MS = 3 * 3600e3, OLD_MS = 48 * 3600e3;
+let RATES = (function () {
+  const r = store.get(RATE_KEY, null);
+  return r && r.r && typeof r.r === 'object' && r.r.USD ? r : null;
+})();
+let fetching = false, lastFail = 0;
+
+const rateOf = c => { const v = RATES && RATES.r[c]; return v > 0 && isFinite(v) ? v : undefined; };
+
+function cleanRates(map) {
+  const out = {};
+  Object.keys(map || {}).forEach(k => {
+    const c = k.toUpperCase(), v = Number(map[k]);
+    if (/^[A-Z]{3}$/.test(c) && isFinite(v) && v > 0 && !NOT_CUR.has(c) && (!ISO || ISO.has(c) || CUR_NAME[c])) out[c] = v;
+  });
+  const u = out.USD;
+  if (!u) throw new Error('no USD');
+  if (Math.abs(u - 1) > 1e-9) Object.keys(out).forEach(c => { out[c] = out[c] / u; });
+  if (Object.keys(out).length < 20) throw new Error('too few');
+  return out;
+}
+
+const SOURCES = [
+  { name: 'er', url: 'https://open.er-api.com/v6/latest/USD',
+    parse: d => { if (!d || d.result !== 'success' || !d.rates) throw new Error('bad'); return { r: d.rates, d: (d.time_last_update_unix || 0) * 1000 || null }; } },
+  { name: 'fa', url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',
+    parse: d => { if (!d || !d.usd) throw new Error('bad'); return { r: d.usd, d: Date.parse(d.date) || null }; } },
+  { name: 'fa', url: 'https://latest.currency-api.pages.dev/v1/currencies/usd.json',
+    parse: d => { if (!d || !d.usd) throw new Error('bad'); return { r: d.usd, d: Date.parse(d.date) || null }; } }
+];
+
+async function getJSON(url, ms) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = setTimeout(() => { if (ctl) ctl.abort(); }, ms);
+  try {
+    const res = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+    if (!res.ok) throw new Error('http ' + res.status);
+    return await res.json();
+  } finally { clearTimeout(timer); }
+}
+
+async function refreshRates(manual) {
+  if (fetching) return false;
+  if (navigator.onLine === false && !manual) return false;
+  fetching = true; paintStatus();
+  let ok = false;
+  for (const s of SOURCES) {
+    try {
+      const p = s.parse(await getJSON(s.url, 9000));
+      const r = cleanRates(p.r);
+      RATES = { r, t: Date.now(), d: p.d, s: s.name };
+      store.set(RATE_KEY, RATES);
+      ok = true; break;
+    } catch (e) { /* نجرّب المصدر التالي */ }
+  }
+  fetching = false;
+  if (ok) lastFail = 0; else lastFail = Date.now();
+  if (ok && built === 'currency' && UI.sels) {          // قد تظهر عملات جديدة في القوائم
+    const s = ST.currency, list = unitsOf('currency');
+    UI.sels.forEach((sel, i) => fillSelect(sel, list, i ? s.to : s.from));
+  }
+  paintAll();
+  return ok;
+}
+
+function maybeRefresh() {
+  if (fetching) return;
+  const age = RATES ? Date.now() - RATES.t : Infinity;
+  if (age > STALE_MS && navigator.onLine !== false && (!lastFail || Date.now() - lastFail > 60000)) refreshRates(false);
+}
+
+/* ---------------------------------------------------------------------
+   الأقسام والحالة
+   --------------------------------------------------------------------- */
+const CATS = [
+  { id: 'percent', name: 'النسب المئوية' },
+  { id: 'currency', name: 'العملات', def: ['USD', 'EUR'] },
+  { id: 'length', name: 'الطول', units: LENGTH, def: ['km', 'mi'] },
+  { id: 'mass', name: 'الوزن', units: MASS, def: ['kg', 'lb'] },
+  { id: 'temperature', name: 'الحرارة', units: TEMP, def: ['c', 'f'] },
+  { id: 'area', name: 'المساحة', units: AREA, def: ['m2', 'ft2'] },
+  { id: 'volume', name: 'الحجم', units: VOLUME, def: ['l', 'galus'] },
+  { id: 'speed', name: 'السرعة', units: SPEED, def: ['kmh', 'mph'] },
+  { id: 'time', name: 'الوقت', units: TIME, def: ['h', 'min'] },
+  { id: 'data', name: 'البيانات الرقمية', units: DATA, def: ['GB', 'MB'] }
+];
+const CATMAP = {}; CATS.forEach(c => { CATMAP[c.id] = c; });
+
+function curUnits(keep) {
+  const mk = (c, g) => ({ id: c, sym: c, g, name: curName(c), label: c + ' — ' + curName(c),
+    to: x => x / rateOf(c), from: b => b * rateOf(c) });
+  const list = [], seen = new Set();
+  CUR_GROUPS.forEach(gr => gr[1].split(' ').forEach(c => {
+    if (RATES && !rateOf(c) && keep.indexOf(c) < 0) return;
+    seen.add(c); list.push(mk(c, gr[0]));
+  }));
+  if (RATES) Object.keys(RATES.r).sort().forEach(c => { if (!seen.has(c)) { seen.add(c); list.push(mk(c, 'عملات أخرى')); } });
+  keep.forEach(c => { if (!seen.has(c)) { seen.add(c); list.push(mk(c, 'عملات أخرى')); } });
+  return list;
+}
+
+const unitsOf = id => id === 'currency' ? curUnits([ST.currency.from, ST.currency.to]) : CATMAP[id].units;
+const findU = (list, id) => list.find(u => u.id === id) || list[0];
+
+const saved = store.get('calcpro.conv', null) || {};
+let CAT = CATMAP[saved.cat] ? saved.cat : 'percent';
+const ST = {};
+CATS.forEach(c => {
+  if (!c.def) return;
+  const sv = saved.u && saved.u[c.id];
+  ST[c.id] = { from: sv && sv[0] || c.def[0], to: sv && sv[1] || c.def[1], act: 0, text: '1', fresh: true };
+});
+ST.currency.act = 0;
+
+function saveState() {
+  const u = {};
+  Object.keys(ST).forEach(k => { u[k] = [ST[k].from, ST[k].to]; });
+  store.set('calcpro.conv', { cat: CAT, op: PC.op, u });
+}
+
+/* تحويل وحدة إلى أخرى (يرمي خطأ للحالات غير الصالحة) */
+function convU(cat, x, a, b) {
+  const base = a.to(x);
+  if (cat === 'temperature' && base < -1e-9) throw new RangeError('abs0');
+  return b.from(base);
+}
+function convert(cat, x, fromId, toId) {
+  const list = unitsOf(cat);
+  return convU(cat, x, findU(list, fromId), findU(list, toId));
+}
+
+/* ---------------------------------------------------------------------
+   النسب المئوية
+   --------------------------------------------------------------------- */
+const B = n => '<bdi>' + fmt(n) + '</bdi>';
+const FX = t => '<span class="fx">' + t + '</span>';   // معادلة تُعرض من اليسار لليمين
+function fracLine(x) {
+  const f = toFraction(x);
+  if (f.d === 1) return 'عدد صحيح: ' + B(f.n);
+  return (f.exact ? 'الكسر: ' : 'الكسر التقريبي: ') + '<bdi>' + (f.exact ? '' : '≈ ') + group(String(f.n)) + ' / ' + group(String(f.d)) + '</bdi>';
+}
+const E = m => { const e = new Error(m); return e; };
+
+const PCT = [
+  { id: 'of', title: 'كم يساوي X% من عدد؟', seg: ['ما هو', 0, 'من', 1, '؟'], f: [{ ph: 'النسبة', pct: 1 }, { ph: 'العدد' }],
+    calc: (p, n) => ({ v: p * n / 100, lines: [FX(B(p) + '% × ' + B(n) + ' ÷ 100')] }) },
+  { id: 'is', title: 'X هو كم % من Y؟', seg: [0, 'يمثّل كم % من', 1, '؟'], f: [{ ph: 'الجزء' }, { ph: 'الكل' }], sym: '%',
+    calc: (a, b) => { if (b === 0) throw E('div0'); return { v: a / b * 100, lines: [FX('(' + B(a) + ' ÷ ' + B(b) + ') × 100')] }; } },
+  { id: 'chg', title: 'نسبة التغيّر (زيادة / نقصان)', seg: ['نسبة التغيّر من', 0, 'إلى', 1], f: [{ ph: 'القيمة الأولى' }, { ph: 'القيمة الجديدة' }], sym: '%',
+    calc: (a, b) => {
+      if (a === 0) throw E('base0');
+      const d = b - a, v = d / Math.abs(a) * 100;
+      return { v, lines: [d > 0 ? 'زيادة بمقدار ' + B(d) : d < 0 ? 'نقصان بمقدار ' + B(-d) : 'لا يوجد تغيّر', FX('((' + B(b) + ' − ' + B(a) + ') ÷ ' + B(Math.abs(a)) + ') × 100')] };
+    } },
+  { id: 'add', title: 'إضافة نسبة إلى عدد (ضريبة / زيادة)', seg: ['إضافة', 0, 'إلى', 1], f: [{ ph: 'النسبة', pct: 1 }, { ph: 'العدد' }],
+    calc: (p, n) => ({ v: n * (1 + p / 100), lines: ['مقدار الزيادة: ' + B(n * p / 100), FX(B(n) + ' × (1 + ' + B(p) + ' ÷ 100)')] }) },
+  { id: 'sub', title: 'خصم نسبة من عدد (تخفيض)', seg: ['خصم', 0, 'من', 1], f: [{ ph: 'النسبة', pct: 1 }, { ph: 'العدد' }],
+    calc: (p, n) => ({ v: n * (1 - p / 100), lines: ['مقدار الخصم: ' + B(n * p / 100), FX(B(n) + ' × (1 − ' + B(p) + ' ÷ 100)')] }) },
+  { id: 'orig', title: 'إيجاد العدد الأصلي من نسبته', seg: [0, 'يمثّل', 1, 'من أي عدد؟'], f: [{ ph: 'القيمة' }, { ph: 'النسبة', pct: 1 }],
+    calc: (v, p) => { if (p === 0) throw E('div0'); return { v: v / (p / 100), lines: [FX(B(v) + ' ÷ (' + B(p) + ' ÷ 100)')] }; } },
+  { id: 'revUp', title: 'العدد الأصلي قبل الزيادة', seg: ['بعد زيادة', 0, 'أصبح العدد', 1, '— ما العدد الأصلي؟'], f: [{ ph: 'النسبة', pct: 1 }, { ph: 'الناتج' }],
+    calc: (p, y) => { const k = 1 + p / 100; if (k === 0) throw E('div0'); const v = y / k; return { v, lines: ['مقدار الزيادة: ' + B(y - v), FX(B(y) + ' ÷ (1 + ' + B(p) + ' ÷ 100)')] }; } },
+  { id: 'revDown', title: 'العدد الأصلي قبل الخصم', seg: ['بعد خصم', 0, 'أصبح العدد', 1, '— ما العدد الأصلي؟'], f: [{ ph: 'النسبة', pct: 1 }, { ph: 'الناتج' }],
+    calc: (p, y) => { const k = 1 - p / 100; if (k === 0) throw E('div0'); const v = y / k; return { v, lines: ['مقدار الخصم: ' + B(v - y), FX(B(y) + ' ÷ (1 − ' + B(p) + ' ÷ 100)')] }; } },
+  { id: 'diff', title: 'نسبة الفرق بين رقمين', seg: ['نسبة الفرق بين', 0, 'و', 1], f: [{ ph: 'الأول' }, { ph: 'الثاني' }], sym: '%',
+    calc: (a, b) => {
+      const avg = (Math.abs(a) + Math.abs(b)) / 2, d = Math.abs(a - b);
+      return { v: avg === 0 ? 0 : d / avg * 100, lines: ['الفرق المطلق: ' + B(d), 'المتوسط: ' + B(avg)] };
+    } },
+  { id: 'p2d', title: 'نسبة مئوية ← عدد عشري وكسر', seg: ['حوّل', 0, 'إلى عدد عشري وكسر'], f: [{ ph: 'النسبة', pct: 1 }],
+    calc: p => ({ v: p / 100, lines: [fracLine(p / 100)] }) },
+  { id: 'd2p', title: 'عدد عشري ← نسبة مئوية', seg: ['حوّل العدد العشري', 0, 'إلى نسبة مئوية'], f: [{ ph: 'العدد العشري' }], sym: '%',
+    calc: d => ({ v: d * 100, lines: [fracLine(d)] }) }
+];
+const PMAP = {}; PCT.forEach(o => { PMAP[o.id] = o; });
+const PC = { op: PMAP[saved.op] ? saved.op : 'of', vals: ['15', '200'], fresh: [true, true], act: 0 };
+const ERRS = { div0: 'لا يمكن القسمة على صفر', base0: 'لا يمكن حساب التغيّر من الصفر' };
+
+function percent(opId, vals) {         // null إذا كانت المدخلات ناقصة
+  const op = PMAP[opId];
+  const nums = op.f.map((_, i) => numOf(vals[i]));
+  if (nums.some(isNaN)) return null;
+  try {
+    const r = op.calc.apply(null, nums);
+    if (!isFinite(r.v)) return { err: 'الرقم كبير جداً' };
+    r.sym = op.sym || '';
+    return r;
+  } catch (e) { return { err: ERRS[e.message] || 'قيمة غير صالحة' }; }
+}
+
+/* ---------------------------------------------------------------------
+   الرسم
+   --------------------------------------------------------------------- */
+const UI = { out: '' };
+let built = '';
+
+function fitVal(v) {
+  v.style.fontSize = '';
+  if (!v.clientWidth) return;
+  let size = parseFloat(getComputedStyle(v).fontSize);
+  while (v.scrollWidth > v.clientWidth && size > 16) { size -= 2; v.style.fontSize = size + 'px'; }
+  v.scrollLeft = v.scrollWidth;
+}
+
+function fillSelect(sel, units, value) {
+  sel.textContent = '';
+  let grp = null, gname = null;
+  units.forEach(u => {
+    if (u.g !== gname) { gname = u.g; grp = null; if (gname) { grp = el('optgroup'); grp.label = gname; sel.appendChild(grp); } }
+    const o = el('option', '', u.label || (u.name + ' (' + u.sym + ')'));
+    o.value = u.id;
+    (grp || sel).appendChild(o);
+  });
+  sel.value = value;
+}
+
+function agoText(ms) {
+  const m = Math.floor(ms / 60000);
+  if (m < 1) return 'الآن';
+  if (m < 60) return 'قبل ' + (m === 1 ? 'دقيقة' : m === 2 ? 'دقيقتين' : m + (m <= 10 ? ' دقائق' : ' دقيقة'));
+  const h = Math.floor(m / 60);
+  if (h < 24) return 'قبل ' + (h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : h + (h <= 10 ? ' ساعات' : ' ساعة'));
+  const d = Math.floor(h / 24);
+  return 'قبل ' + (d === 1 ? 'يوم' : d === 2 ? 'يومين' : d + (d <= 10 ? ' أيام' : ' يوماً'));
+}
+
+function rateStatus() {
+  if (fetching) return { c: '', t: 'جارٍ تحديث الأسعار…' };
+  const off = navigator.onLine === false;
+  if (!RATES) return off ? { c: 'bad', t: 'لا توجد أسعار محفوظة — اتصل بالإنترنت لتحميلها' }
+    : lastFail ? { c: 'bad', t: 'تعذّر تحميل الأسعار — اضغط للتحديث' } : { c: 'warn', t: 'جارٍ تحضير الأسعار…' };
+  const age = Date.now() - RATES.t, ago = agoText(age);
+  if (off) return { c: 'warn', t: 'غير متصل · أسعار محفوظة (' + ago + ')' };
+  if (lastFail > RATES.t) return { c: 'warn', t: 'تعذّر التحديث · أسعار محفوظة (' + ago + ')' };
+  if (age > OLD_MS) return { c: 'warn', t: 'أسعار قديمة (' + ago + ') — اضغط للتحديث' };
+  return { c: '', t: 'أسعار محدّثة · ' + ago };
+}
+
+function paintStatus() {
+  const st = UI.status; if (!st) return;
+  const s = rateStatus();
+  UI.dot.className = 'cv-dot' + (s.c ? ' ' + s.c : '');
+  UI.stxt.textContent = s.t;
+  UI.ref.classList.toggle('spin', fetching);
+  if (UI.credit) {
+    const d = RATES && RATES.d ? new Date(RATES.d).toISOString().slice(0, 10) : '';
+    UI.credit.textContent = '';
+    const l1 = el('div');
+    if (RATES && RATES.s === 'fa') {
+      const a = el('a', '', 'currency-api'); a.href = 'https://github.com/fawazahmed0/exchange-api'; a.target = '_blank'; a.rel = 'noopener';
+      l1.append('المصدر: ', a);
+    } else {
+      const a = el('a', '', 'Rates By Exchange Rate API'); a.href = 'https://www.exchangerate-api.com'; a.target = '_blank'; a.rel = 'noopener';
+      l1.append(a);
+    }
+    if (d) l1.append(' · بتاريخ ', el('bdi', '', d));
+    UI.credit.append(l1, el('div', '', 'الأسعار إرشادية وقد تختلف عن أسعار البنوك وشركات الصرافة'));
+  }
+}
+
+function paintUnits() {
+  const s = ST[CAT], list = unitsOf(CAT), uf = findU(list, s.from), ut = findU(list, s.to);
+  const x = numOf(s.text) || 0, a = s.act;
+  let out = NaN, err = '';
+  try { out = convU(CAT, x, a ? ut : uf, a ? uf : ut); } catch (e) { err = e.message === 'abs0' ? 'أقل من الصفر المطلق' : 'خطأ'; }
+  const cur = CAT === 'currency', F = cur ? fmtCur : fmt;
+  [0, 1].forEach(i => {
+    const v = UI.vals[i], u = i ? ut : uf;
+    UI.cards[i].classList.toggle('active', i === a);
+    UI.syms[i].textContent = u.sym;
+    v.classList.remove('dim', 'err');
+    if (i === a) { v.textContent = group(s.text === '' ? '0' : s.text); if (s.text === '') v.classList.add('dim'); }
+    else if (err) { v.textContent = err; v.classList.add('err'); }
+    else if (!isFinite(out)) { v.textContent = '—'; v.classList.add('dim'); }
+    else v.textContent = F(out);
+    fitVal(v);
+  });
+  const disp = UI.vals[1 - a].textContent;
+  UI.out = (err || !isFinite(out)) ? '' : (/×/.test(disp) ? plain(out) : disp.replace(/,/g, '').replace('−', '-'));
+  let info = '';
+  try { const one = convU(CAT, 1, uf, ut); if (isFinite(one)) info = '<bdi>1 ' + uf.sym + '</bdi> = <bdi>' + fmt(one) + ' ' + ut.sym + '</bdi>'; } catch (e) {}
+  UI.info.innerHTML = info;
+}
+
+function paintPercent() {
+  const op = PMAP[PC.op];
+  UI.fields.forEach((b, i) => {
+    const raw = PC.vals[i];
+    b.classList.toggle('active', i === PC.act);
+    b.querySelector('.v').textContent = raw === '' ? '' : group(raw);
+    b.querySelector('.ph').style.display = raw === '' && i !== PC.act ? '' : 'none';
+  });
+  UI.chips.hidden = !op.f[PC.act].pct;
+  const r = percent(PC.op, PC.vals);
+  UI.rv.classList.remove('dim', 'err');
+  UI.rd.textContent = '';
+  if (!r) { UI.rv.textContent = '—'; UI.rv.classList.add('dim'); UI.rs.textContent = ''; UI.out = ''; }
+  else if (r.err) { UI.rv.textContent = r.err; UI.rv.classList.add('err'); UI.rs.textContent = ''; UI.out = ''; }
+  else {
+    UI.rv.textContent = fmt(r.v); UI.rs.textContent = r.sym;
+    UI.rd.innerHTML = r.lines.map(l => '<div>' + l + '</div>').join('');
+    UI.out = /×/.test(UI.rv.textContent) ? plain(r.v) : UI.rv.textContent.replace(/,/g, '').replace('−', '-');
+  }
+  fitVal(UI.rv);
+}
+
+function paintAll() {
+  if (!appEl.classList.contains('cv-open') || !built) return;
+  if (CAT === 'percent') paintPercent(); else { paintUnits(); paintStatus(); }
+}
+
+function buildUnits() {
+  const s = ST[CAT], list = unitsOf(CAT), cur = CAT === 'currency';
+  bodyEl.textContent = '';
+  const pair = el('div', 'cv-pair');
+  UI.cards = []; UI.vals = []; UI.syms = []; UI.sels = [];
+  [0, 1].forEach(i => {
+    const card = el('div', 'cv-card');
+    const head = el('div', 'cv-head');
+    const sel = el('select', 'cv-sel');
+    sel.setAttribute('aria-label', i ? 'الوحدة المحوَّل إليها' : 'الوحدة المحوَّل منها');
+    fillSelect(sel, list, i ? s.to : s.from);
+    const side = el('span', 'cv-side', i ? 'إلى' : 'من');
+    head.append(sel, side);
+    const row = el('div', 'cv-row'), val = el('div', 'cv-val'), sym = el('span', 'cv-sym');
+    row.append(val, sym);
+    card.append(head, row);
+    card.addEventListener('click', () => setActive(i));
+    sel.addEventListener('change', () => {
+      if (i) s.to = sel.value; else s.from = sel.value;
+      saveState(); paintUnits();
+    });
+    pair.appendChild(card);
+    UI.cards.push(card); UI.vals.push(val); UI.syms.push(sym); UI.sels.push(sel);
+  });
+  const sw = el('button', 'btn fn cv-swap');
+  sw.type = 'button'; sw.setAttribute('aria-label', 'تبديل الوحدتين');
+  sw.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 4v16M3.5 7.5L7 4l3.5 3.5M17 20V4M13.5 16.5L17 20l3.5-3.5"/></svg>';
+  bindPress(sw, swapUnits);
+  pair.appendChild(sw);
+  bodyEl.appendChild(pair);
+  UI.info = el('div', 'cv-info'); bodyEl.appendChild(UI.info);
+  UI.status = UI.credit = null;
+  if (cur) {
+    const wrap = el('div', 'cv-rate'), pill = el('div', 'cv-pill');
+    UI.dot = el('span', 'cv-dot'); UI.stxt = el('span');
+    UI.ref = el('button', 'cv-ref'); UI.ref.type = 'button'; UI.ref.setAttribute('aria-label', 'تحديث أسعار الصرف');
+    UI.ref.innerHTML = '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
+    UI.ref.addEventListener('click', () => { buzz(12); refreshRates(true); });
+    pill.append(UI.ref, UI.dot, UI.stxt); wrap.appendChild(pill);
+    UI.status = wrap; bodyEl.appendChild(wrap);
+    UI.credit = el('div', 'cv-credit'); bodyEl.appendChild(UI.credit);
+  }
+}
+
+function buildPercent() {
+  const op = PMAP[PC.op];
+  bodyEl.textContent = '';
+  const sel = el('select', 'cv-sel pc-sel');
+  sel.setAttribute('aria-label', 'نوع العملية');
+  PCT.forEach(o => { const t = el('option', '', o.title); t.value = o.id; sel.appendChild(t); });
+  sel.value = PC.op;
+  sel.addEventListener('change', () => {
+    PC.op = sel.value; PC.act = 0;
+    while (PC.vals.length < 2) PC.vals.push('');
+    saveState(); buildPercent(); paintPercent();
+  });
+  bodyEl.appendChild(sel);
+
+  const card = el('div', 'cv-card pc-card');
+  const sent = el('div', 'pc-sent');
+  UI.fields = [];
+  op.seg.forEach(sg => {
+    if (typeof sg === 'string') { sent.appendChild(el('span', 'pc-t', sg)); return; }
+    const fd = op.f[sg], b = el('button', 'pc-f'); b.type = 'button';
+    b.setAttribute('aria-label', fd.ph);
+    b.append(el('span', 'ph', fd.ph), el('span', 'v'));
+    if (fd.pct) b.append(el('i', '', '%'));
+    b.addEventListener('click', () => { PC.act = sg; paintPercent(); });
+    sent.appendChild(b); UI.fields[sg] = b;
+  });
+  card.appendChild(sent);
+  UI.chips = el('div', 'pc-chips');
+  [5, 10, 15, 20, 25, 50].forEach(n => {
+    const c = el('button', 'pc-chip', n + '%'); c.type = 'button';
+    c.addEventListener('click', () => { buzz(12); PC.vals[PC.act] = String(n); PC.fresh[PC.act] = false; paintPercent(); });
+    UI.chips.appendChild(c);
+  });
+  card.appendChild(UI.chips);
+  bodyEl.appendChild(card);
+
+  const res = el('div', 'cv-card pc-card');
+  res.appendChild(el('div', 'pc-lab', 'النتيجة'));
+  const row = el('div', 'cv-row'); UI.rv = el('div', 'cv-val'); UI.rs = el('span', 'cv-sym');
+  row.append(UI.rv, UI.rs); res.appendChild(row);
+  UI.rd = el('div', 'pc-det'); res.appendChild(UI.rd);
+  bodyEl.appendChild(res);
+}
+
+function rebuild() {
+  built = CAT;
+  if (CAT === 'percent') { buildPercent(); } else { buildUnits(); }
+  paintAll();
+}
+
+function renderTabs() {
+  tabsEl.textContent = '';
+  CATS.forEach(c => {
+    const b = el('button', 'cv-tab', c.name);
+    b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.id = c.id;
+    b.setAttribute('aria-selected', String(c.id === CAT));
+    b.addEventListener('click', () => setCat(c.id));
+    tabsEl.appendChild(b);
+  });
+}
+
+function setCat(id) {
+  CAT = id; saveState();
+  tabsEl.querySelectorAll('.cv-tab').forEach(b => {
+    const on = b.dataset.id === id;
+    b.setAttribute('aria-selected', String(on));
+    if (on) { try { b.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
+  });
+  rebuild();
+  if (id === 'currency') maybeRefresh();
+}
+
+/* ---------------------------------------------------------------------
+   الإدخال
+   --------------------------------------------------------------------- */
+function keyEdit(s, fresh, k) {        // يعيد { s, fresh }
+  const isNum = k.length === 1 && k >= '0' && k <= '9';
+  if (/e/i.test(s)) {                  // قيمة بصيغة علمية: نبدأ من جديد
+    if (isNum || k === '.') { s = ''; fresh = false; }
+    else if (k === 'bs') return { s: '', fresh: false };
+  }
+  if (isNum || k === '.') {
+    if (fresh) { s = ''; fresh = false; }
+    if (k === '.') {
+      if (s.includes('.')) return { s, fresh };
+      return { s: (s === '' ? '0' : s === '-' ? '-0' : s) + '.', fresh };
+    }
+    if (s === '0' || s === '-0') { if (k === '0') return { s, fresh }; s = (s === '-0' ? '-' : '') + k; return { s, fresh }; }
+    if (s.replace(/[^0-9]/g, '').length >= MAXD) return { s, fresh };
+    return { s: s + k, fresh };
+  }
+  if (k === 'bs') { s = s.slice(0, -1); if (s === '-') s = ''; return { s, fresh: false }; }
+  if (k === 'ac') return { s: '', fresh: false };
+  if (k === 'sign') return { s: s[0] === '-' ? s.slice(1) : '-' + (s === '' ? '0' : s), fresh: false };
+  return { s, fresh };
+}
+
+function press(k) {
+  if (!appEl.classList.contains('cv-open')) return;
+  if (k === 'copy') return copyOut();
+  if (k === 'next') {
+    if (CAT === 'percent') { PC.act = (PC.act + 1) % PMAP[PC.op].f.length; paintPercent(); }
+    else setActive(1 - ST[CAT].act);
+    return;
+  }
+  if (CAT === 'percent') {
+    const r = keyEdit(PC.vals[PC.act] || '', PC.fresh[PC.act], k);
+    PC.vals[PC.act] = r.s; PC.fresh[PC.act] = r.fresh; paintPercent();
+  } else {
+    const s = ST[CAT], r = keyEdit(s.text, s.fresh, k);
+    s.text = r.s; s.fresh = r.fresh; paintUnits();
+  }
+}
+
+function setActive(i) {
+  const s = ST[CAT];
+  if (s.act === i) return;
+  s.text = UI.out; s.act = i; s.fresh = true;
+  paintUnits();
+}
+
+function swapUnits() {
+  const s = ST[CAT], keep = UI.out;
+  const t = s.from; s.from = s.to; s.to = t;
+  if (keep !== '' ) { s.text = keep; s.fresh = true; }
+  s.act = 0;
+  [0, 1].forEach(i => { UI.sels[i].value = i ? s.to : s.from; });
+  saveState(); paintUnits();
+}
+
+let toastTimer;
+function cvNotify(m) {
+  cvToast.textContent = m; cvToast.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => cvToast.classList.remove('show'), 1500);
+}
+
+function copyOut() {
+  const t = UI.out;
+  if (!t) { cvNotify('لا توجد نتيجة للنسخ'); return; }
+  const done = () => cvNotify('تم نسخ النتيجة: ' + t);
+  const fallback = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0'; document.body.appendChild(ta);
+      ta.select(); const ok = document.execCommand('copy'); ta.remove();
+      ok ? done() : cvNotify('تعذّر النسخ');
+    } catch (e) { cvNotify('تعذّر النسخ'); }
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback);
+    else fallback();
+  } catch (e) { fallback(); }
+}
+
+function bindPress(b, fn) {            // نفس سلوك أزرار الآلة الحاسبة: توهّج + اهتزاز
+  let t0 = 0;
+  const release = () => { const wait = Math.max(0, 140 - (performance.now() - t0)); setTimeout(() => b.classList.remove('active'), wait); };
+  b.addEventListener('pointerdown', () => { t0 = performance.now(); b.classList.add('active'); buzz(12); fn(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, release));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('click', e => { if (e.detail === 0) fn(); });
+}
+
+const ICON = {
+  bs: '<svg viewBox="0 0 24 24"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg>',
+  copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>',
+  next: '<svg viewBox="0 0 24 24"><path d="M12 4v13M6.5 12L12 17.5 17.5 12M6 21h12"/></svg>'
+};
+[
+  ['7', 'digit', '7'], ['8', 'digit', '8'], ['9', 'digit', '9'], ['bs', 'fn', ICON.bs, 'حذف رقم'],
+  ['4', 'digit', '4'], ['5', 'digit', '5'], ['6', 'digit', '6'], ['ac', 'fn', 'AC', 'مسح الحقل'],
+  ['1', 'digit', '1'], ['2', 'digit', '2'], ['3', 'digit', '3'], ['copy', 'op', ICON.copy, 'نسخ النتيجة'],
+  ['sign', 'digit', '±', 'تغيير الإشارة'], ['0', 'digit', '0'], ['.', 'digit', '.', 'الفاصلة العشرية'], ['next', 'amber', ICON.next, 'الحقل التالي']
+].forEach(d => {
+  const b = el('button', 'btn ' + d[1]); b.type = 'button'; b.dataset.k = d[0];
+  if (d[2].charAt(0) === '<') b.innerHTML = d[2]; else b.textContent = d[2];
+  if (d[3]) b.setAttribute('aria-label', d[3]);
+  bindPress(b, () => press(d[0]));
+  keysEl.appendChild(b);
+});
+
+/* ---------------------------------------------------------------------
+   الفتح والإغلاق وربط الأحداث
+   --------------------------------------------------------------------- */
+function openConv() {
+  closeHistory();
+  appEl.classList.add('cv-open');
+  cvBtn.classList.add('on'); cvBtn.setAttribute('aria-pressed', 'true');
+  if (!tabsEl.firstChild) renderTabs();
+  rebuild();
+  const t = tabsEl.querySelector('[aria-selected="true"]');
+  if (t) { try { t.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
+  if (CAT === 'currency') maybeRefresh();
+}
+function closeConv() {
+  if (!appEl.classList.contains('cv-open')) return;
+  appEl.classList.remove('cv-open');
+  cvBtn.classList.remove('on'); cvBtn.setAttribute('aria-pressed', 'false');
+  render(); checkPadsScroll();
+}
+cvBtn.addEventListener('click', () => { appEl.classList.contains('cv-open') ? closeConv() : openConv(); });
+histBtn.addEventListener('click', closeConv);   // أزرار السجل و SCI تعيدك للآلة الحاسبة
+sciBtn.addEventListener('click', closeConv);
+
+document.addEventListener('keydown', e => {
+  if (!appEl.classList.contains('cv-open') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape') { closeConv(); return; }
+  const t = e.target && e.target.tagName;
+  if (t === 'SELECT' || t === 'INPUT' || t === 'TEXTAREA') return;
+  let k = null;
+  if (/^[0-9]$/.test(e.key)) k = e.key;
+  else if (e.key === '.' || e.key === ',') k = '.';
+  else if (e.key === 'Backspace') k = 'bs';
+  else if (e.key === 'Delete') k = 'ac';
+  else if (e.key === '-') k = 'sign';
+  if (k) { e.preventDefault(); press(k); }
+});
+
+window.addEventListener('resize', paintAll);
+window.addEventListener('online', () => { paintStatus(); maybeRefresh(); });
+window.addEventListener('offline', paintStatus);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { paintStatus(); if (CAT === 'currency' && appEl.classList.contains('cv-open')) maybeRefresh(); } });
+setInterval(() => { if (appEl.classList.contains('cv-open') && CAT === 'currency' && !fetching) paintStatus(); }, 30000);
+
+// تحديث الأسعار بصمت عند التشغيل إن توفر الإنترنت (ليكون القسم جاهزاً بدون إنترنت لاحقاً)
+setTimeout(maybeRefresh, 2500);
+
+window.CalcProConv = Object.freeze({
+  convert, percent, fmt, fmtCur, toFraction,
+  categories: () => CATS.map(c => ({ id: c.id, units: c.units ? c.units.map(u => u.id) : null })),
+  setRates: r => { RATES = { r: cleanRates(r), t: Date.now(), d: null, s: 'test' }; if (CAT === 'currency') rebuild(); }
+});
+})();
+</script>
+</body>
+</html>
